@@ -8,9 +8,9 @@
 My personal notes, configs, and command logs from working through a 150-step bare-metal GPU cluster lab. It covers the full build from first cable and PXE boot up to Slurm, ZFS storage, monitoring, multi-node training, and day-two fault recovery.
 
 <p align="center">
-  <img src="assets/cluster-room.png" alt="Simulated GPU cluster room layout: access-controlled door, admin crash cart, server racks with hot/cold aisles, and research office on VLAN 30" width="820" />
+  <img src="assets/cluster-room.jpg" alt="Isometric 3D GPU cluster room layout: access-controlled door, admin crash cart, dual server and switch racks with cold/hot aisles, and research workstation on VLAN 30" width="860" />
   <br />
-  <sub><em>Lab layout: access-controlled server room, crash cart (admin laptop), racks with cold/hot aisles, and researcher workstation (VLAN 30).</em></sub>
+  <sub><em>Lab layout: access-controlled room, admin crash cart, GPU & switch racks (cold/hot aisles), and researcher workstation (VLAN 30).</em></sub>
 </p>
 
 ## What This Lab Covers
