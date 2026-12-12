@@ -1,0 +1,26 @@
+# Udemy course simulator & licensed materials (local only, never push)
+cluster-lab/
+S1-cheatsheet.pdf
+S*-cheatsheet.pdf
+*.zip
+*.iso
+
+# SSH keys, certs & secrets from lab exercises
+*.pem
+*.key
+*.crt
+*.p12
+id_rsa*
+id_ed25519*
+.env
+.env.*
+
+# macOS & editor files
+.DS_Store
+.AppleDouble
+.LSOverride
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
