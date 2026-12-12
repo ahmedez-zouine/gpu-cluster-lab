@@ -1,60 +1,71 @@
 # gpu-cluster-lab
 
-Hands-on notes, configuration snippets, and verification logs from building and operating a bare-metal GPU cluster end to end — covering networking, BMC setup, PXE/MAAS provisioning, Ansible baselines, FreeIPA identity, Slurm scheduling, ZFS storage, Prometheus/Grafana monitoring, multi-node GPU training, and day-two incident response.
+[![CI](https://github.com/archsys-solvers/gpu-cluster-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/archsys-solvers/gpu-cluster-lab/actions/workflows/ci.yml)
+![Progress](https://img.shields.io/badge/progress-0%2F150%20steps-0969da)
+![Ubuntu](https://img.shields.io/badge/OS-Ubuntu%2024.04-E95420)
+![Focus](https://img.shields.io/badge/focus-Slurm%20%7C%20Ansible%20%7C%20ZFS%20%7C%20GPU-2da44e)
 
-## Lab Scope
+My personal notes, configs, and command logs from working through a 150-step bare-metal GPU cluster lab. It covers the full build from first cable and PXE boot up to Slurm, ZFS storage, monitoring, multi-node training, and day-two fault recovery.
 
-| Layer | Technologies & Topics |
+## What This Lab Covers
+
+| Area | Topics |
 | --- | --- |
-| **Network & Out-of-Band** | VLANs, switch ports, ACLs, BMC/Redfish, HTTPS certificates, WireGuard |
+| **Network & BMC** | VLANs, switch ports, ACLs, BMC/Redfish, HTTPS certs, WireGuard |
 | **Provisioning** | PXE, DHCP/TFTP, GRUB, Ubuntu autoinstall, MAAS, cloud-init, offline mirrors |
-| **Automation & Identity** | Ansible playbooks (canary & rolling runs), FreeIPA, HBAC, sudo rules, certmonger |
-| **Compute & Storage** | GPU drivers & container runtime, Slurm (`slurmctld`/`slurmd`), MUNGE, ZFS pools, quotas & snapshots, RAID0 local scratch |
-| **Verification & Monitoring** | CPU/memory/disk/GPU burn-in, multi-GPU network checks, Prometheus, Grafana |
-| **Workloads & Operations** | Multi-node training (LoRA, ViT), PFC/ECN lossless fabric, checkpoint/requeue, preemption, Open OnDemand, JupyterHub, MLflow, hardware & cluster fault recovery |
+| **Automation & Identity** | Ansible baselines (canary and rolling runs), FreeIPA, HBAC, sudo rules, certmonger |
+| **Compute & Storage** | GPU drivers, container runtime, Slurm (`slurmctld`/`slurmd`), MUNGE, ZFS pools, quotas, RAID0 scratch |
+| **Verification & Monitoring** | CPU/RAM/disk/GPU burn-in tests, multi-GPU network checks, Prometheus, Grafana |
+| **Workloads & Operations** | Multi-node training (ViT, LoRA), PFC/ECN lossless fabric, checkpoint/requeue, preemption, Open OnDemand, JupyterHub, MLflow, hardware incident fixes |
 
 ## Progress (`0 / 150` steps)
 
-Track individual step checkboxes in [`STEPS.md`](STEPS.md).
+Individual checkboxes for all 150 steps live in [`STEPS.md`](STEPS.md).
 
 ### Core Phases
 
-| Phase | Topic | Steps | Status |
+| Phase | Focus | Steps | Status |
 | --- | --- | :---: | --- |
 | **Phase 0** | Foundations & design (PXE bench, IP/VLAN plan, asset inventory) | `0 / 8` | Not started |
 | **Phase 1** | Network & BMC (switch VLANs, Redfish, TLS certs, ACLs) | `0 / 11` | Not started |
-| **Phase 2** | PXE / MAAS / Ubuntu (mgmt01 bootstrap, enlistment, deployment, DNS, service VMs) | `0 / 13` | Not started |
+| **Phase 2** | PXE / MAAS / Ubuntu (mgmt01 bootstrap, enlistment, deploy, DNS, service VMs) | `0 / 13` | Not started |
 | **Phase 3** | Ansible baseline (GitOps, hardening, FreeIPA, Prometheus & Grafana) | `0 / 14` | Not started |
-| **Phase 4** | GPU, Slurm, storage (drivers, containers, Slurm, ZFS & scratch) | `0 / 11` | Not started |
-| **Phase 5** | Infrastructure verification (BMC health, CPU/RAM/disk/GPU/network burn-in, acceptance report) | `0 / 8` | Not started |
-| **Phase 6** | Security acceptance & handover (negative/positive tests, drift detection, backup restore, WireGuard) | `0 / 10` | Not started |
-| **Phase 7** | Onboarding & access (roles, project shares, POSIX ACLs, Open OnDemand, JupyterHub, certmonger) | `0 / 13` | Not started |
-| **Phase 8** | Research workloads (interactive shells, job arrays, LoRA training, serving, notebooks, accounting) | `0 / 12` | Not started |
-| **Phase 9** | Audit (allocation usage, login & access trails, drift review, audit report) | `0 / 8` | Not started |
+| **Phase 4** | GPU, Slurm, storage (drivers, containers, Slurm, ZFS & local scratch) | `0 / 11` | Not started |
+| **Phase 5** | Infrastructure verification (BMC health, burn-in tests, acceptance report) | `0 / 8` | Not started |
+| **Phase 6** | Security acceptance & handover (negative/positive tests, drift, restore, WireGuard) | `0 / 10` | Not started |
+| **Phase 7** | Onboarding & access (roles, project shares, POSIX ACLs, Open OnDemand, JupyterHub) | `0 / 13` | Not started |
+| **Phase 8** | Research workloads (interactive shells, job arrays, LoRA training, serving, accounting) | `0 / 12` | Not started |
+| **Phase 9** | Audit (allocation usage, login trails, drift review, audit report) | `0 / 8` | Not started |
 
 ### Side Tracks
 
-| Track | Topic | Steps | Status |
+| Track | Focus | Steps | Status |
 | --- | --- | :---: | --- |
-| **Track M** | Software without Internet (offline apt repo, Python wheelhouse, air-gap transfer & mirror) | `0 / 8` | Not started |
-| **Track F** | GPU fabric and multi-node training (VLAN 60, jumbo frames, PFC/ECN, 16-GPU Slurm, scaling, checkpoint/requeue, preemption, MLflow) | `0 / 10` | Not started |
-| **Track S** | One machine, for real (single-node Ansible playbook, signed GPU drivers, Docker, Compose monitoring, multi-user ACLs) | `0 / 11` | Not started |
-| **Track D** | Day two: incidents, worked through (GPU off bus, ECC memory, worn NVMe, MUNGE mismatch, Secure Boot, BMC SAN cert) | `0 / 13` | Not started |
+| **Track M** | Software without Internet (offline apt repo, Python wheelhouse, air-gap mirror) | `0 / 8` | Not started |
+| **Track F** | GPU fabric and multi-node training (VLAN 60, jumbo frames, PFC/ECN, 16-GPU Slurm, preemption, MLflow) | `0 / 10` | Not started |
+| **Track S** | One machine, for real (single-node Ansible, signed GPU drivers, Docker, Compose monitoring) | `0 / 11` | Not started |
+| **Track D** | Day two: incidents, worked through (GPU off bus, ECC RAM, worn NVMe, MUNGE key, Secure Boot, BMC cert) | `0 / 13` | Not started |
 
-## Repository Layout
+## Layout & CI
 
-Directories are added incrementally as each section is worked through:
+Folders are added as I complete each phase:
 
 ```text
 gpu-cluster-lab/
-├── README.md        # Overview and phase-level progress
-├── STEPS.md         # Full 150-step checklist
-├── .gitignore       # Excludes local simulator, PDFs, keys, and secrets
-├── phase-0/ ...     # Notes, configs, and command logs per phase
-└── track-m/ ...     # Notes and incident write-ups per track
+├── .github/workflows/ci.yml   # Repo hygiene, YAML/shell validation, and progress summary
+├── .gitignore                 # Keeps local simulator files, PDFs, and keys out of git
+├── README.md                  # Overview and phase progress
+├── STEPS.md                   # Full 150-step checklist
+├── phase-0/ ...               # Notes, configs, and logs by phase
+└── track-m/ ...               # Notes and incident write-ups by track
 ```
 
-## Notes
+On every push or pull request to `main`, [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs four checks:
+- Ensures local course materials (`cluster-lab/`, PDFs) and private keys are never committed
+- Validates all `.yml` / `.yaml` configuration files
+- Checks syntax of all `.sh` scripts with `bash -n`
+- Publishes the current `STEPS.md` completion count in the Actions run summary
 
-- Local course materials (the offline simulator and cheatsheet PDFs) are excluded via [`.gitignore`](.gitignore) and are never committed.
-- This repository contains only my own notes, configuration examples, and troubleshooting logs.
+## Note on Course Files
+
+The offline lab simulator and PDFs stay local via [`.gitignore`](.gitignore). This repository only tracks my own notes, configs, and scripts.

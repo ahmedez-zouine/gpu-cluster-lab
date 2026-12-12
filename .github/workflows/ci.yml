@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  check:
+    name: Repo & Config Checks
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify ignored course files and secrets are not tracked
+        run: |
+          blocked=$(git ls-files | grep -E '^(cluster-lab/|.*\.pdf$|.*\.pem$|.*\.key$|.*id_rsa|.*id_ed25519)' || true)
+          if [ -n "$blocked" ]; then
+            echo "Error: tracked files match restricted patterns:"
+            echo "$blocked"
+            exit 1
+          fi
+          echo "OK: no restricted course files or private keys tracked."
+
+      - name: Validate YAML configs
+        run: |
+          python3 -m pip install --quiet pyyaml
+          python3 - <<'EOF'
+          import pathlib, sys, yaml
+
+          files = sorted(
+              p for p in pathlib.Path(".").rglob("*")
+              if p.suffix in {".yml", ".yaml"} and ".git" not in p.parts
+          )
+          if not files:
+              print("No YAML files to validate.")
+              sys.exit(0)
+
+          failed = False
+          for path in files:
+              try:
+                  with path.open("r", encoding="utf-8") as fh:
+                      list(yaml.safe_load_all(fh))
+                  print(f"OK: {path}")
+              except Exception as exc:
+                  print(f"ERROR in {path}: {exc}")
+                  failed = True
+
+          sys.exit(1 if failed else 0)
+          EOF
+
+      - name: Validate shell scripts
+        shell: bash
+        run: |
+          found=0
+          while IFS= read -r script; do
+            found=1
+            bash -n "$script"
+            echo "OK: $script"
+          done < <(find . -type f -name '*.sh' -not -path './.git/*')
+          if [ "$found" -eq 0 ]; then
+            echo "No shell scripts to validate."
+          fi
+
+      - name: Summarize lab progress
+        run: |
+          python3 - <<'EOF'
+          import os, pathlib, re
+
+          steps_file = pathlib.Path("STEPS.md")
+          if not steps_file.exists():
+              print("STEPS.md not found.")
+              raise SystemExit(1)
+
+          text = steps_file.read_text(encoding="utf-8")
+          done = len(re.findall(r"^- \[x\] ", text, flags=re.MULTILINE | re.IGNORECASE))
+          todo = len(re.findall(r"^- \[ \] ", text, flags=re.MULTILINE))
+          total = done + todo
+          pct = (done / total * 100) if total else 0.0
+
+          summary = f"### Lab Progress\n\n- Completed: **{done} / {total}** steps ({pct:.1f}%)\n"
+          print(summary)
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as fh:
+                  fh.write(summary)
+          EOF
