@@ -308,12 +308,27 @@
     }
   }
 
+  function initVisitorMapResize() {
+    if (window.__gclMapResizeBound) return;
+    window.__gclMapResizeBound = true;
+    window.addEventListener("message", (e) => {
+      if (e.origin !== window.location.origin) return;
+      if (!e.data || e.data.type !== "gcl-visitor-map-height") return;
+      const frame = document.querySelector(".g-visitors-frame");
+      const h = Number(e.data.height);
+      if (frame && Number.isFinite(h) && h >= 80 && h <= 800) {
+        frame.style.height = `${h + 8}px`;
+      }
+    });
+  }
+
   function boot() {
     enforceLightPalette();
     initRoadmap();
     initVlanInspector();
     initProgressFilter();
     initReadingBar();
+    initVisitorMapResize();
   }
 
   if (window.document$ && typeof window.document$.subscribe === "function") {
