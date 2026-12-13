@@ -326,3 +326,35 @@ In this step we:
 - **Separate humans from automation:** never hand `root` credentials to MAAS or scripts. Use `svc-maas` (`Operator`) so automation only has the permissions it needs and BMC logs show exactly who triggered every power event.
 - **Never commit real passwords to Git:** commit only the account schema and vault paths (`configs/bmc-accounts.yaml`) so your repo stays safe to share or make public later.
 - **Learn the task, not the vendor menu name:** real BMCs (Dell iDRAC, HPE iLO, Supermicro, Lenovo XCC) place Users, Services, and Certificates under different menu layouts, but the security steps are always identical.
+
+---
+
+## Step 1.7: Close unused services, NTP, logs, firmware
+
+### What this step is about (and why it helps)
+Every unnecessary protocol left open on a BMC expands the attack surface on `VLAN 10`. Out of the box, BMCs often ship with legacy protocols enabled (like IPMI over LAN and default SNMP `public`), no time sync, local-only logs, and older factory firmware. Hardening `gpu01` establishes the exact baseline we will apply to every other server in Step `1.9`.
+
+### Config saved in this step
+- [`configs/bmc-hardening.yaml`](configs/bmc-hardening.yaml) (approved services, NTP/DNS/syslog endpoints, firmware baseline, and KVM rescue check)
+
+### Hardening Actions Completed (`https://10.10.0.11/`)
+
+| Setting | Before (Factory) | After (Approved Baseline) | Why It Matters |
+| --- | --- | --- | --- |
+| IPMI over LAN | `Enabled` | `Disabled` | Legacy UDP protocol with weak auth; replaced by Redfish over HTTPS |
+| SNMP community | `public` | Empty (v1/v2c off) | Default cleartext community string leaks hardware/system info |
+| Web server | `HTTPS 443, TLS 1.2+` | `HTTPS 443, TLS 1.2+` | Encrypted management plane only |
+| NTP server | Not set | `10.20.0.123` | Keeps BMC logs and TLS certificate validity windows accurate |
+| DNS server | Not set | `10.20.0.53` | Allows BMC to resolve internal infrastructure names |
+| Remote syslog | Not set | `10.20.0.60` | Ships hardware/audit logs off-box so alerts survive a failed node |
+| BMC firmware | `7.00.00.172` | `7.10.50.00` | Matches approved, tested cluster firmware baseline (BMC reboots cleanly) |
+| Virtual Console | Untested | Opened & verified | Confirms remote KVM rescue path works when SSH or the OS is broken |
+
+### Observed Verification on Virtual Console (`Configuration -> Virtual Console`)
+- Server POST screen loaded live over the BMC network: `RS-4200 G2` (`J7K2QX3`), `2 x 32-core CPU`, `512 GB DDR5`, `4 x 48 GB GPU (PCIe slot 2, 4, 5, 7)`, `2 x 960 GB M.2 (mirror)`, `8 x 3.84 TB NVMe`.
+- Bottom banner confirmed updated firmware: `BMC IP: 10.10.0.11   BMC firmware 7.10.50.00`.
+
+### Quick Takeaways
+- **Disable IPMI over LAN & SNMP v1/v2c on every server:** use Redfish (`HTTPS 443`) for automation and telemetry.
+- **Standardize firmware across the fleet:** running the same tested BMC firmware (`7.10.50.00`) prevents subtle Redfish/driver bugs across nodes.
+- **Test Virtual Console before leaving the datacenter:** if an OS kernel panics or SSH breaks later, Virtual Console over `VLAN 10` is your lifeline.

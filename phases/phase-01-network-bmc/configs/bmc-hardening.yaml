@@ -1,0 +1,26 @@
+# Hardened BMC service and firmware baseline for gpu01 (Step 1.7)
+host: gpu01
+bmc_ip: 10.10.0.11
+service_tag: J7K2QX3
+
+services:
+  ipmi_over_lan: false
+  snmp_v1_v2c_community: ""
+  web_server:
+    protocol: HTTPS
+    port: 443
+    min_tls_version: "1.2"
+
+infrastructure:
+  timezone: UTC
+  ntp_server: 10.20.0.123
+  dns_server: 10.20.0.53
+  remote_syslog: 10.20.0.60
+
+firmware:
+  previous_version: "7.00.00.172"
+  approved_version: "7.10.50.00"
+  bios_version: "2.4.4"
+
+rescue_path:
+  virtual_console_verified: true

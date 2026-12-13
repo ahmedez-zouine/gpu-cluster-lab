@@ -1,7 +1,7 @@
 # gpu-cluster-lab
 
 [![CI](https://github.com/archsys-solvers/gpu-cluster-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/archsys-solvers/gpu-cluster-lab/actions/workflows/ci.yml)
-![Progress](https://img.shields.io/badge/progress-14%2F150%20steps-0969da)
+![Progress](https://img.shields.io/badge/progress-15%2F150%20steps-0969da)
 ![Ubuntu](https://img.shields.io/badge/OS-Ubuntu%2024.04-E95420)
 ![Focus](https://img.shields.io/badge/focus-Slurm%20%7C%20Ansible%20%7C%20ZFS%20%7C%20GPU-2da44e)
 
@@ -24,7 +24,7 @@ My personal notes, configs, and command logs from working through a 150-step bar
 | **Verification & Monitoring** | CPU/RAM/disk/GPU burn-in tests, multi-GPU network checks, Prometheus, Grafana |
 | **Workloads & Operations** | Multi-node training (ViT, LoRA), PFC/ECN lossless fabric, checkpoint/requeue, preemption, Open OnDemand, JupyterHub, MLflow, hardware incident fixes |
 
-## Progress (`14 / 150` steps · `9.3%`)
+## Progress (`15 / 150` steps · `10.0%`)
 
 Individual checkboxes for all 150 steps live in [`STEPS.md`](STEPS.md).
 
@@ -33,7 +33,7 @@ Individual checkboxes for all 150 steps live in [`STEPS.md`](STEPS.md).
 | Phase | Focus | Steps | Status |
 | --- | --- | :---: | --- |
 | **Phase 0** | Foundations & design (PXE bench, IP/VLAN plan, asset inventory) | `8 / 8` | Done |
-| **Phase 1** | Network & BMC (switch VLANs, Redfish, TLS certs, ACLs) | `6 / 11` | In progress |
+| **Phase 1** | Network & BMC (switch VLANs, Redfish, TLS certs, ACLs) | `7 / 11` | In progress |
 | **Phase 2** | PXE / MAAS / Ubuntu (mgmt01 bootstrap, enlistment, deploy, DNS, service VMs) | `0 / 13` | Not started |
 | **Phase 3** | Ansible baseline (GitOps, hardening, FreeIPA, Prometheus & Grafana) | `0 / 14` | Not started |
 | **Phase 4** | GPU, Slurm, storage (drivers, containers, Slurm, ZFS & local scratch) | `0 / 11` | Not started |
