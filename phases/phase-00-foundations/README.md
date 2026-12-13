@@ -197,3 +197,115 @@ UNCONN 0      0      172.16.8.57%enp2s0:68 0.0.0.0:*         users:(("systemd-ne
 - **`PXE-E16: No valid offer received`** means the cable and NIC work (`Media Present`), the server sent DHCP Discover packets, and no DHCP server answered.
 - **`tcpdump` proves the wire works** (packets are arriving from MAC `02:7b:25:d4:1c:e8`); **`ss -ulnp` proves the service is missing** (nothing bound to UDP `:67`).
 - Notice `systemd-resolve` is bound to `127.0.0.53:53` and `127.0.0.54:53`, NOT `192.168.50.10:53`, so `dnsmasq` will be able to bind cleanly to `enp1s0` (`192.168.50.10`) in Step B.3 without a port conflict.
+
+---
+
+## Step B.3: Answer the server: DHCP, TFTP, a boot loader
+
+### What this step is about (and why it helps)
+In Step B.2, `node01` shouted `DHCP Discover` on the wire and nobody answered. Now we install **`dnsmasq`** on `pxe` to answer three things at once:
+1. **DHCP (`67/udp`):** gives `node01` its fixed IP (`192.168.50.101`) and tells it which boot file to fetch (`bootx64.efi`).
+2. **DNS (`53/udp`):** resolves local names like `pxe.bench.internal` and `node01.bench.internal`.
+3. **TFTP (`69/udp`):** serves the small early boot files (`bootx64.efi` -> `grubx64.efi` -> `grub/grub.cfg` -> Linux kernel `/linux` + `/initrd`).
+
+By the end of this step, `node01` gets an IP, passes UEFI Secure Boot, downloads GRUB and the Linux kernel, boots into `initramfs`, and stops at **`HTTP GET /ubuntu-24.04.3-live-server-amd64.iso: Connection refused`** (stage 9 of 12) because we have not started the web server yet (that is Step B.4).
+
+### Configs saved in this step
+- [`configs/10-dhcp.conf`](configs/10-dhcp.conf) -> `/etc/dnsmasq.d/10-dhcp.conf` (bench-only DHCP + DNS)
+- [`configs/20-pxe.conf`](configs/20-pxe.conf) -> `/etc/dnsmasq.d/20-pxe.conf` (PXE boot filename + TFTP server)
+- [`configs/grub.cfg`](configs/grub.cfg) -> `/srv/tftp/grub/grub.cfg` (GRUB boot menu pointing to HTTP ISO + autoinstall)
+
+### How to solve it (every command explained)
+
+#### 1. Install `dnsmasq` and see why it fails right away
+```bash
+sudo apt install -y dnsmasq
+systemctl status dnsmasq --no-pager
+```
+- **What it does:** Installs `dnsmasq` (`-y` answers yes automatically), then checks why its automatic start failed (`--no-pager` prints output directly without opening `less`).
+- **Why it failed at first:** By default, `dnsmasq` tries to bind DNS port `53` on all interfaces (`0.0.0.0:53`), which collides with Ubuntu's built-in `systemd-resolved` (`127.0.0.53:53`):
+  `failed to create listening socket for port 53: Address already in use`.
+
+#### 2. Configure DHCP + DNS for `enp1s0` only (fixes the port 53 conflict)
+```bash
+cat bench/dnsmasq/10-dhcp.conf
+sudo install -m 644 bench/dnsmasq/10-dhcp.conf /etc/dnsmasq.d/10-dhcp.conf
+dnsmasq --test
+sudo systemctl restart dnsmasq
+```
+- **What each line in `10-dhcp.conf` does:**
+  - `interface=enp1s0`: only answer on the bench switch, never on the office LAN (`enp2s0`).
+  - `bind-interfaces`: forces `dnsmasq` to bind specifically to `192.168.50.10:53` and `127.0.0.1:53` instead of wildcard `0.0.0.0:53`, so it no longer clashes with `systemd-resolved` (`127.0.0.53:53`).
+  - `dhcp-range=192.168.50.150,192.168.50.199,12h`: dynamic pool for unknown machines.
+  - `dhcp-host=02:7b:25:d4:1c:e8,node01,192.168.50.101`: pins `node01`'s MAC to fixed IP `.101` and registers `node01.bench.internal` in DNS once leased.
+  - `dhcp-option=option:router`: empty on purpose, because the bench has no router/gateway.
+- **Why `dnsmasq --test` matters:** Always test config syntax before restarting a network service (`dnsmasq: syntax check OK.`).
+
+#### 3. Verify `dnsmasq` sockets and watch the first DHCP offers
+```bash
+sudo ss -ulnp
+journalctl -u dnsmasq -n 8 --no-pager
+```
+- **What it does:** `ss -ulnp` confirms `dnsmasq` is now bound to `192.168.50.10:53`, `127.0.0.1:53`, and `0.0.0.0%enp1s0:67`. `journalctl -u dnsmasq -n 8` shows the last 8 log lines of `dnsmasq`.
+- **What you see at this moment:** `DHCPDISCOVER` followed by `DHCPOFFER 192.168.50.101`, repeating! Why does `node01` NOT accept the offer yet? Because `10-dhcp.conf` gave it an IP, but no PXE boot filename yet (`option 67`), so PXE firmware keeps asking!
+
+#### 4. Enable PXE boot file + TFTP server and check the log again
+```bash
+cat bench/dnsmasq/20-pxe.conf
+sudo install -m 644 bench/dnsmasq/20-pxe.conf /etc/dnsmasq.d/20-pxe.conf
+sudo mkdir -p /srv/tftp
+sudo systemctl restart dnsmasq
+journalctl -u dnsmasq -n 5 --no-pager
+```
+- **What it does:** Adds `dhcp-boot=bootx64.efi`, enables `dnsmasq`'s built-in TFTP server pointing to `/srv/tftp`, creates `/srv/tftp`, and restarts `dnsmasq`.
+- **Why `bootx64.efi`?** On UEFI servers with Secure Boot enabled, `bootx64.efi` is Ubuntu's signed **shim** loader (signed by Microsoft UEFI CA), which then verifies and chains to `grubx64.efi` (signed by Canonical).
+- **What you see in the log:** Now `node01` completes the full 4-step DHCP handshake (**DORA**: `DISCOVER -> OFFER -> REQUEST -> ACK`), takes `192.168.50.101`, and immediately asks TFTP for `bootx64.efi` -> `file /srv/tftp/bootx64.efi not found` (because `/srv/tftp` is still empty).
+
+#### 5. Inspect and unpack the Ubuntu netboot files into `/srv/tftp`
+```bash
+tar -tzf iso/ubuntu-24.04.3-netboot-amd64.tar.gz
+sudo tar -xzf iso/ubuntu-24.04.3-netboot-amd64.tar.gz -C /srv/tftp --strip-components=2
+ls -l /srv/tftp
+```
+- **What each `tar` flag means:**
+  - `-t`: list archive contents first without extracting (safe habit).
+  - `-x`: extract archive contents.
+  - `-z`: decompress gzip (`.tar.gz`).
+  - `-f`: archive filename.
+  - `-C /srv/tftp`: change into `/srv/tftp` before extracting.
+  - `--strip-components=2`: removes the leading `./amd64/` prefix from every path inside the archive so `./amd64/bootx64.efi` lands directly at `/srv/tftp/bootx64.efi`.
+- **What lands in `/srv/tftp`:** `bootx64.efi` (UEFI shim), `grubx64.efi` (GRUB), `grub/grub.cfg`, `linux` (14.9 MB kernel), and `initrd` (75 MB initial RAM disk).
+
+#### 6. Install our bench GRUB menu (`grub.cfg`)
+```bash
+cat bench/grub.cfg
+sudo install -m 644 bench/grub.cfg /srv/tftp/grub/grub.cfg
+```
+- **What it does:** Replaces the default GRUB config with our unattended install menu entry.
+- **What the kernel boot line inside `grub.cfg` tells Ubuntu:**
+  - `linux /linux`: load the Linux kernel over TFTP.
+  - `ip=dhcp`: once Linux starts inside `initramfs`, ask DHCP for an IP again.
+  - `iso-url=http://192.168.50.10/ubuntu-24.04.3-live-server-amd64.iso`: download the full ~2 GB installer ISO over fast HTTP (not slow TFTP!).
+  - `autoinstall "ds=nocloud-net;s=http://192.168.50.10/autoinstall/"`: run unattended installation using answers fetched from HTTP `/autoinstall/`.
+  - `initrd /initrd`: load the initial RAM disk.
+
+### Observed Boot Chain (`node01` monitor & `pxe` logs)
+When `node01` power-cycles now, every step up to HTTP succeeds:
+1. **Firmware DHCP (DORA):** `node01` gets `192.168.50.101`, DNS `192.168.50.10`, domain `bench.internal`, boot file `bootx64.efi`.
+2. **TFTP transfers (`69/udp`):** `bootx64.efi` (966 KB) -> `grubx64.efi` (2.3 MB) -> `grub/grub.cfg` -> `/linux` (14.9 MB) -> `/initrd` (75 MB).
+   - Notice in the log GRUB first checks host-specific configs (`grub.cfg-01-02-7b-25-d4-1c-e8` by MAC, then `grub.cfg-C0A83265` by hex IP of `192.168.50.101`) before falling back to generic `grub/grub.cfg`.
+3. **Linux kernel boots with Secure Boot enabled:** loads Microsoft + Canonical UEFI certificates, brings up 24 Xeon CPUs, sees NIC `eno8303` (`1000 Mbps full duplex`) and two 480 GB SATA SSDs (`sda`, `sdb`).
+4. **Second DHCP handshake inside `initramfs`:** firmware is gone now, so Linux asks DHCP again and gets `192.168.50.101`.
+5. **Stops at HTTP (`stage 9 of 12`):**
+   ```text
+   Connecting to 192.168.50.10 (192.168.50.10:80)
+   wget: can't connect to remote host (192.168.50.10): Connection refused
+   (initramfs) Unable to find a live file system on the network
+   ```
+   DNS now resolves both `pxe.bench.internal` (`192.168.50.10`) and `node01.bench.internal` (`192.168.50.101`).
+
+### Quick Takeaways
+- **`bind-interfaces` + `interface=enp1s0`** is the standard Ubuntu fix so `dnsmasq` does not clash with `systemd-resolved` on port `53` and never leaks DHCP onto the wrong LAN.
+- **Why PXE uses two protocols:** TFTP (`69/udp`) is tiny and simple enough for motherboard firmware to fetch the small loader/kernel; HTTP (`80/tcp`) is fast and reliable for the multi-gigabyte OS ISO.
+- **Two DHCP leases per PXE boot are normal:** one for the motherboard PXE firmware, and a second one after the Linux kernel takes over the NIC inside `initramfs`.
+- **`Connection refused` on port 80** means networking, routing, DHCP, TFTP, and kernel boot all worked cleanly. We just need an HTTP server (`nginx`) next in Step B.4.
