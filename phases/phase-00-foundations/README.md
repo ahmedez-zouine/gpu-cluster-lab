@@ -757,3 +757,50 @@ column -t -s , ipam.csv
 - **Clean numbering pattern:** VLAN `10` uses `10.10.0.0/24`, VLAN `20` uses `10.20.0.0/24`, ..., VLAN `60` uses `10.60.0.0/24` (second octet = VLAN ID, easy to spot in logs and packet captures).
 - **A VLAN is NOT a firewall:** VLANs separate Layer 2 broadcast domains, but once a Layer 3 switch routes between VLANs, traffic can cross freely unless you enforce ACLs or firewall rules (tested in Step `1.10`).
 - **Default-deny mindset:** only explicitly required management, provisioning, and DNS/NTP flows are opened; researchers never reach BMCs or direct SSH on compute nodes, and compute nodes never reach the Internet directly.
+
+---
+
+## Step 0.2: Asset inventory
+
+### What this step is about (and why it helps)
+Every physical server in the datacenter needs one authoritative inventory record before racking and cabling begin. Recording the rack slot, hardware Service Tag, MAC addresses (BMC, PXE, Data), switch port assignments, and planned IPs (`BMC`, `OS`, `Storage`) ensures we can:
+1. Verify every cable against the right switch port in Phase 1 (Step `1.3` using the switch MAC address table).
+2. Configure BMCs and MAAS enlistments accurately without guessing which physical server matches which MAC address.
+3. Keep the last octet consistent across every network (for example, `gpu01` is `.11` everywhere: `10.10.0.11`, `10.20.0.11`, `10.50.0.11`).
+
+### Config saved in this step
+- [`configs/assets.csv`](configs/assets.csv) (6 physical cluster servers with rack U locations, service tags, MACs, switch ports, and planned IPs)
+
+### Command (`sre-laptop`)
+
+```bash
+column -t -s , ~/cluster-design/assets.csv
+```
+- **What it does:** Displays the full CSV inventory as a formatted table.
+
+### Cluster Asset Inventory (`assets.csv`)
+
+| Server | Rack | Service Tag | Role | BMC IP | OS IP | Storage IP | Switch Ports (BMC / PXE / Data) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `gpu01` | `R01-U10` | `J7K2QX3` | GPU Compute | `10.10.0.11` | `10.20.0.11` | `10.50.0.11` | `Eth1/1` / `Eth1/2` / `Eth1/3` |
+| `gpu02` | `R01-U12` | `J7K2QX4` | GPU Compute | `10.10.0.12` | `10.20.0.12` | `10.50.0.12` | `Eth1/4` / `Eth1/5` / `Eth1/6` |
+| `gpu03` | `R01-U14` | `J7K3RB1` | GPU Compute | `10.10.0.13` | `10.20.0.13` | `10.50.0.13` | `Eth1/7` / `Eth1/8` / `Eth1/9` |
+| `gpu04` | `R01-U16` | `J7K3RB2` | GPU Compute | `10.10.0.14` | `10.20.0.14` | `10.50.0.14` | `Eth1/10` / `Eth1/11` / `Eth1/12` |
+| `storage01` | `R02-U04` | `F4M9TZ2` | Storage | `10.10.0.31` | `10.20.0.31` | `10.50.0.31` | `Eth1/13` / `Eth1/14` / `Eth1/15` |
+| `mgmt01` | `R02-U06` | `F4M9TZ7` | MAAS / Management | `10.10.0.41` | `10.20.0.41` | `10.50.0.41` | `Eth1/16` / `Eth1/17` / `Eth1/18` |
+
+#### Recorded Hardware MAC Addresses
+
+| Server | BMC MAC | PXE MAC | Data MAC |
+| --- | --- | --- | --- |
+| `gpu01` | `d0:94:66:a1:10:01` | `b4:96:91:c2:01:a0` | `b8:ce:f6:5d:01:10` |
+| `gpu02` | `d0:94:66:a1:10:02` | `b4:96:91:c2:02:a0` | `b8:ce:f6:5d:02:10` |
+| `gpu03` | `d0:94:66:a1:10:03` | `b4:96:91:c2:03:a0` | `b8:ce:f6:5d:03:10` |
+| `gpu04` | `d0:94:66:a1:10:04` | `b4:96:91:c2:04:a0` | `b8:ce:f6:5d:04:10` |
+| `storage01` | `d0:94:66:a1:10:05` | `b4:96:91:c2:05:a0` | `b8:ce:f6:5d:05:10` |
+| `mgmt01` | `d0:94:66:a1:10:06` | `b4:96:91:c2:06:a0` | `b8:ce:f6:5d:06:10` |
+
+### Quick Takeaways
+- **Consistent host octets:** compute nodes use `.11`–`.14`, storage uses `.31`, and management uses `.41` across VLANs `10`, `20`, and `50`.
+- **Predictable port mapping:** each server occupies 3 consecutive ports on `sw-core01` (`BMC`, `PXE`, `Data`), making physical cabling checks fast and repeatable.
+- **Phase 0 complete (`8 / 8`):** we now have both the fundamentals (PXE boot chain, Linux boot/drivers, packet flow) and the full cluster IPAM + asset inventory ready for Phase 1 (`Network & BMC`).

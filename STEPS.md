@@ -2,7 +2,7 @@
 
 Full roadmap of all 10 phases and 4 tracks for tracking progress across the GPU cluster lab.
 
-## Phase 0 · Foundations & design (7 / 8)
+## Phase 0 · Foundations & design (8 / 8)
 - [x] **B.1** One cable, one network: addresses first
 - [x] **B.2** First power-on: a server with nothing to boot
 - [x] **B.3** Answer the server: DHCP, TFTP, a boot loader
@@ -10,7 +10,7 @@ Full roadmap of all 10 phases and 4 tracks for tracking progress across the GPU 
 - [x] **B.5** Inside the running system: boot record, names, packages, drivers
 - [x] **B.6** Follow one packet: route, ARP, frame, TCP, DNS
 - [x] **0.1** IP and VLAN plan
-- [ ] **0.2** Asset inventory
+- [x] **0.2** Asset inventory
 
 ## Phase 1 · Network & BMC (0 / 11)
 - [ ] **1.1** Rack, power and cable gpu01
