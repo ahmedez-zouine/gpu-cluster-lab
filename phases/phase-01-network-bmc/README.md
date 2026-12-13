@@ -14,7 +14,7 @@ One key hardware detail: the **BMC (Baseboard Management Controller)** runs on s
 ### Physical Connections Completed (`gpu01` · `R01-U10` · Service Tag `J7K2QX3`)
 
 <p align="center">
-  <img src="assets/step-1.1-gpu01-cabling.png" alt="gpu01 rear panel cabled to PDU-A, PDU-B, and sw-core01 ports Eth1/1 (BMC), Eth1/2 (NIC1), Eth1/3 (NIC2)" width="820" />
+  <img src="assets/step-1.1-gpu01-cabling.jpg" alt="Rack R01/R02 overview and gpu01 rear panel cabled to PSU feeds and sw-core01 ports Eth1/1 (BMC), Eth1/2 (NIC1), Eth1/3 (NIC2)" width="820" />
   <br />
   <sub><em>Step 1.1 cabling: PSU 1 to PDU-A, PSU 2 to PDU-B, BMC to Eth1/1, NIC1 to Eth1/2, and NIC2 to Eth1/3 on sw-core01.</em></sub>
 </p>
