@@ -211,3 +211,58 @@ Path on Server Console: **`F2 (System Setup)` -> `BMC Settings` -> `Network` -> 
 - **Use the `Dedicated` BMC NIC:** keeps out-of-band traffic physically separated from host NICs (`NIC1`/`NIC2`) on `VLAN 10`.
 - **No DHCP on OOB VLANs is deliberate:** static IPs (`10.10.0.11`..`10.10.0.41`) guarantee you can still reach a server's BMC even if every DHCP server in the cluster is down.
 - **ARP `FAILED` on a known-good VLAN** is an immediate clue to check for an IP typo or disabled NIC on the far end.
+
+---
+
+## Step 1.5: Put the admin laptop on the BMC network
+
+### What this step is about (and why it helps)
+Because `VLAN 10 (BMC_OOB)` has no DHCP server, the admin laptop (`sre-laptop`, plugged into `sw-core01 Eth1/47`) needs a temporary static IP on `10.10.0.0/24` to talk to `gpu01`'s BMC (`10.10.0.11`). Once the laptop interface is up on `10.10.0.100/24`, we verify both Layer 3 reachability (`ping`) and Layer 4/TLS reachability (`curl -I https://10.10.0.11`) before opening the BMC web console in Step `1.6`.
+
+### How to solve it (every command explained on `sre-laptop`)
+
+#### 1. Check the laptop's interfaces
+```bash
+ip -br link
+```
+- **What it does:** Lists all interfaces in brief format. `enp2s0` (wired Ethernet into `Eth1/47`) is `UP`, and `wlp3s0` (Wi-Fi) is `DOWN`.
+
+#### 2. Assign temporary static IP `10.10.0.100/24` and bring the link up
+```bash
+sudo ip addr add 10.10.0.100/24 dev enp2s0
+sudo ip link set enp2s0 up
+ip -br addr
+```
+- **What each command does:**
+  - `ip addr add 10.10.0.100/24 dev enp2s0`: assigns a non-persistent IP on `VLAN 10` (clears cleanly on reboot/unplug).
+  - `ip link set enp2s0 up`: ensures the wired NIC is administratively up.
+  - `ip -br addr`: confirms `enp2s0 UP 10.10.0.100/24`.
+
+#### 3. Test ICMP reachability and HTTPS (`443/tcp`) to `gpu01`'s BMC
+```bash
+ping -c 3 10.10.0.11
+curl --connect-timeout 5 -I https://10.10.0.11
+```
+- **What each command proves:**
+  - `ping -c 3 10.10.0.11`: `0% packet loss` (`~0.39 ms` RTT) proves `sre-laptop`, `sw-core01` (`Eth1/47` & `Eth1/1` in `VLAN 10`), and `gpu01`'s BMC (`10.10.0.11`) are all talking cleanly at Layer 2 and Layer 3.
+  - `curl --connect-timeout 5 -I https://10.10.0.11`: fails with `curl: (60) SSL certificate problem: unable to get local issuer certificate`. This is expected right now: TCP `443` connected and the BMC answered over TLS, but `curl` rightly refused the untrusted factory self-signed certificate (replaced with a lab-CA-signed cert in Step `1.8`).
+
+### Observed Key Outputs (`sre-laptop`)
+
+```text
+$ ip -br addr
+lo              UNKNOWN       127.0.0.1/8 ::1/128
+enp2s0          UP            10.10.0.100/24
+wlp3s0          DOWN
+
+$ ping -c 3 10.10.0.11
+3 packets transmitted, 3 received, 0% packet loss, rtt avg 0.394 ms
+
+$ curl --connect-timeout 5 -I https://10.10.0.11
+curl: (60) SSL certificate problem: unable to get local issuer certificate
+```
+
+### Quick Takeaways
+- **`curl: (60)` proves the network path and HTTPS port work:** you got past DNS, routing, ARP, and TCP `443` handshake; only certificate trust failed because the BMC still uses its factory self-signed cert.
+- **Never normalize `-k` / `--insecure` in scripts:** treat `curl (60)` as a temporary state until Step `1.8` installs a CA-signed certificate with `SAN IP:10.10.0.11`.
+- **Keep Wi-Fi (`wlp3s0`) off while plugged into OOB `VLAN 10`:** avoids accidentally bridging or routing between an office/Internet network and the management plane.
