@@ -1,0 +1,7 @@
+vlan,name,subnet,gateway,purpose
+10,BMC_OOB,10.10.0.0/24,10.10.0.1,BMC / Redfish
+20,OS_MANAGEMENT,10.20.0.0/24,10.20.0.1,OS management / SSH / Ansible
+30,DATA_NETWORK,10.30.0.0/24,10.30.0.1,Data and application traffic
+40,PROVISIONING,10.40.0.0/24,10.40.0.1,PXE provisioning / DHCP
+50,STORAGE,10.50.0.0/24,10.50.0.1,Storage backend
+60,GPU_FABRIC,10.60.0.0/24,10.60.0.1,GPU interconnect (RoCE)
