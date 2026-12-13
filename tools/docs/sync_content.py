@@ -120,7 +120,7 @@ def stub_page(key: str, sec: dict) -> str:
 
 
 def roadmap_html(sections: dict[str, dict], prefix: str, next_id: str = "", interactive: bool = True) -> str:
-    """One row per phase, one port per step: green = done, accent = next, hollow = to do."""
+    """One row per phase, one capsule LED per step: green = done, accent = next, soft = to do."""
     out = ['<div data-roadmap-root>']
     if interactive:
         phase_count = sum(1 for k in sections if k.startswith("Phase"))
@@ -128,17 +128,17 @@ def roadmap_html(sections: dict[str, dict], prefix: str, next_id: str = "", inte
         out.append(
             '<div class="g-section-head">'
             '<div><h2 class="g-h" id="roadmap">Roadmap</h2>'
-            '<p class="g-sub">One row per section, one square per step. Click any row to open its notes.</p></div>'
+            '<p class="g-sub">10 core phases and 4 side tracks. Hover any step indicator or click a row to open its notes.</p></div>'
             '<div class="g-seg" role="group" aria-label="Filter roadmap sections">'
-            f'<button type="button" class="g-seg-btn is-active" data-roadmap-filter="all" aria-pressed="true">All ({len(sections)})</button>'
-            f'<button type="button" class="g-seg-btn" data-roadmap-filter="phase" aria-pressed="false">Phases ({phase_count})</button>'
-            f'<button type="button" class="g-seg-btn" data-roadmap-filter="track" aria-pressed="false">Tracks ({track_count})</button>'
+            f'<button type="button" class="g-seg-btn is-active" data-roadmap-filter="all" aria-pressed="true">All <span>{len(sections)}</span></button>'
+            f'<button type="button" class="g-seg-btn" data-roadmap-filter="phase" aria-pressed="false">Phases <span>{phase_count}</span></button>'
+            f'<button type="button" class="g-seg-btn" data-roadmap-filter="track" aria-pressed="false">Tracks <span>{track_count}</span></button>'
             "</div></div>"
         )
     out.append('<div class="g-panel-wrap">')
     out.append(
         '<div class="g-panel-topbar">'
-        '<span class="g-port-readout" data-port-readout>Hover any step square to inspect it</span>'
+        '<span class="g-port-readout" data-port-readout>Hover any step dot to preview its title</span>'
         '<span class="g-panel-legend">'
         '<span><i class="g-port on"></i>Done</span>'
         '<span><i class="g-port next"></i>Next</span>'
@@ -152,7 +152,7 @@ def roadmap_html(sections: dict[str, dict], prefix: str, next_id: str = "", inte
         folder, label = SECTIONS[key]
         group = "phase" if key.startswith("Phase") else "track"
         css, text = status(sec["done"], sec["total"])
-        state = f'<small class="is-{css}">{text}</small>' if css != "todo" else ""
+        state = f'<small class="g-state-pill is-{css}">{text}</small>' if css != "todo" else ""
         port_tags = []
         for item in sec["items"]:
             if item["done"]:
@@ -172,7 +172,7 @@ def roadmap_html(sections: dict[str, dict], prefix: str, next_id: str = "", inte
             f'<span class="g-key">{html.escape(key)}</span>'
             f'<span class="g-name">{html.escape(label)}{state}</span>'
             f'<span class="g-ports">{ports}</span>'
-            f'<span class="g-count">{sec["done"]}/{sec["total"]}</span>'
+            f'<span class="g-count">{sec["done"]}/{sec["total"]}<i class="g-row-arrow" aria-hidden="true">&rarr;</i></span>'
             f"</a>"
         )
     out.append("</div>")
