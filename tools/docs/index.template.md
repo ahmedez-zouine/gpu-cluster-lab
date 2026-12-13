@@ -12,7 +12,7 @@ hide:
 <h1 class="g-title">Bare-metal GPU cluster, built end to end</h1>
 <p class="g-lead">Build notes, terminal logs, and sanitized configs across 150 steps: PXE, VLANs, BMC/Redfish, MAAS, Ansible, Slurm, ZFS, and day-two incidents.</p>
 <div class="g-actions">
-<a class="g-btn g-btn--primary" href="{{NEXT_FOLDER}}/">{{NEXT_CTA}} &rarr;</a>
+<a class="g-btn g-btn--primary" href="{{NEXT_FOLDER}}/">{{NEXT_CTA}}<span class="g-btn-arrow" aria-hidden="true">&rarr;</span></a>
 <a class="g-btn g-btn--quiet" href="progress/">All {{STEPS_TOTAL}} steps</a>
 </div>
 <div class="g-progress">
@@ -42,27 +42,27 @@ hide:
 <div class="g-inspector" data-vlan-inspector>
 <div class="g-vlan-tabs" role="tablist" aria-label="Cluster VLANs">
 <button type="button" role="tab" class="g-vlan-tab is-active" data-vlan-btn="10" aria-selected="true">
-<span class="g-vlan-tab-id">VLAN 10</span>
+<span class="g-vlan-tab-id">10</span>
 <span class="g-vlan-tab-name">BMC_OOB</span>
 </button>
 <button type="button" role="tab" class="g-vlan-tab" data-vlan-btn="20" aria-selected="false">
-<span class="g-vlan-tab-id">VLAN 20</span>
+<span class="g-vlan-tab-id">20</span>
 <span class="g-vlan-tab-name">OS_MGMT</span>
 </button>
 <button type="button" role="tab" class="g-vlan-tab" data-vlan-btn="30" aria-selected="false">
-<span class="g-vlan-tab-id">VLAN 30</span>
+<span class="g-vlan-tab-id">30</span>
 <span class="g-vlan-tab-name">DATA_NET</span>
 </button>
 <button type="button" role="tab" class="g-vlan-tab" data-vlan-btn="40" aria-selected="false">
-<span class="g-vlan-tab-id">VLAN 40</span>
+<span class="g-vlan-tab-id">40</span>
 <span class="g-vlan-tab-name">PXE_PROV</span>
 </button>
 <button type="button" role="tab" class="g-vlan-tab" data-vlan-btn="50" aria-selected="false">
-<span class="g-vlan-tab-id">VLAN 50</span>
+<span class="g-vlan-tab-id">50</span>
 <span class="g-vlan-tab-name">STORAGE</span>
 </button>
 <button type="button" role="tab" class="g-vlan-tab" data-vlan-btn="60" aria-selected="false">
-<span class="g-vlan-tab-id">VLAN 60</span>
+<span class="g-vlan-tab-id">60</span>
 <span class="g-vlan-tab-name">GPU_FABRIC</span>
 </button>
 </div>
@@ -75,15 +75,15 @@ hide:
 </div>
 <p class="g-vlan-role" data-v-role>Out-of-band BMC web console and Redfish API (HTTPS 443). No DHCP.</p>
 <dl class="g-vlan-facts">
-<div class="g-vlan-fact"><dt>Ports</dt><dd data-v-ports>Eth1/1, 1/4, 1/7, 1/10, 1/13, 1/16, 1/47</dd></div>
-<div class="g-vlan-fact"><dt>Allow</dt><dd><span class="g-pol-dot is-allow" aria-hidden="true"></span><span data-v-allow>sre-laptop &amp; MAAS controller -> TCP 443</span></dd></div>
-<div class="g-vlan-fact"><dt>Deny</dt><dd><span class="g-pol-dot is-deny" aria-hidden="true"></span><span data-v-deny>VLAN 30 researchers -> Any (ACL enforced in Step 1.10)</span></dd></div>
+<div class="g-vlan-fact"><dt><span class="g-fact-tag">Ports</span></dt><dd data-v-ports>Eth1/1, 1/4, 1/7, 1/10, 1/13, 1/16, 1/47</dd></div>
+<div class="g-vlan-fact"><dt><span class="g-fact-tag is-allow">Allow</span></dt><dd data-v-allow>sre-laptop &amp; MAAS controller -> TCP 443</dd></div>
+<div class="g-vlan-fact"><dt><span class="g-fact-tag is-deny">Deny</span></dt><dd data-v-deny>VLAN 30 researchers -> Any (ACL enforced in Step 1.10)</dd></div>
 </dl>
 </div>
 <div class="g-rack-map">
-<div class="g-rack-caption"><span>Attached hosts</span><span>sw-core01 · default deny</span></div>
+<div class="g-rack-caption"><span>Attached hosts</span><span>sw-core01 &middot; default deny</span></div>
 <div class="g-rack-group">
-<div class="g-rack-label">Rack R01 · GPU Compute</div>
+<div class="g-rack-label">Rack R01 &middot; GPU Compute</div>
 <div class="g-rack-grid">
 <div class="g-node is-lit" data-node="gpu01"><span class="g-node-name">gpu01</span><span class="g-node-slot">U10</span></div>
 <div class="g-node is-lit" data-node="gpu02"><span class="g-node-name">gpu02</span><span class="g-node-slot">U12</span></div>
@@ -185,5 +185,17 @@ hide:
 <span class="g-area-go" aria-hidden="true">&rarr;</span>
 </div>
 </a>
+</div>
+</div>
+
+<div class="g-visitors-wrap">
+<div class="g-visitors">
+<div class="g-visitors-head">
+<h2 class="g-h" id="visitors">Visitor Map</h2>
+<span class="g-visitors-note">Live readership across the lab docs</span>
+</div>
+<div class="g-visitors-map" data-visitor-map>
+<script type="text/javascript" id="mapmyvisitors" src="https://mapmyvisitors.com/map.js?cl=080808&amp;w=a&amp;t=tt&amp;d=9ChD7i1D2T_sHr382C3wYWz_DKj9rMN2gZ2nwKgj2Wg&amp;co=ffffff&amp;cmo=3acc3a&amp;cmn=ff5353&amp;ct=2170e0"></script>
+</div>
 </div>
 </div>
