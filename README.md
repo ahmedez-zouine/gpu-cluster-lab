@@ -68,6 +68,8 @@ gpu-cluster-lab/
 │   └── phase-01-network-bmc/  # Switch VLANs, BMC/Redfish, certs, and ACLs
 ├── scripts/
 │   └── update_progress.py     # Syncs badge, section counts, and status tables from STEPS.md
+├── tools/docs/                # Builds the docs site (docs/) from the notes above
+├── zensical.toml              # Docs site config (GitHub Pages)
 └── tracks/                    # Notes and incident runbooks per track
 ```
 
