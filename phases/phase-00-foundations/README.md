@@ -587,3 +587,115 @@ SecureBoot enabled
 - **No default route on compute nodes is intentional:** servers stay off the Internet and reach packages only through controlled proxies or offline mirrors (`01proxy` -> `pxe:3142`).
 - **`ethtool -i <iface>` -> `lspci -nnk -s <bus>` -> `modinfo <driver>`** is the fastest way to trace any Linux network/GPU device down to its physical PCI slot, firmware, and driver signature.
 - **`SecureBoot enabled` + `Kernel is locked down`** means every kernel module must be signed (in-tree drivers like `tg3` work out of the box; third-party drivers like NVIDIA need a signed module + MOK key enrolled).
+
+---
+
+## Step B.6: Follow one packet: route, ARP, frame, TCP, DNS
+
+### What this step is about (and why it helps)
+Almost every network failure in a cluster (`Network is unreachable`, `Destination Host Unreachable`, `Connection refused`, `Connection timed out`, `Name or service not known`) comes down to one of **five steps** going wrong:
+1. **DNS (`UDP 53`):** turn a hostname (`node01.bench.internal`) into an IP (`192.168.50.101`).
+2. **Routing table:** decide whether the target IP is on our local wire (send directly) or somewhere else (send to the default gateway).
+3. **ARP (`0x0806`):** if it is on the local wire, broadcast to ask which MAC address owns that IP.
+4. **Ethernet + IP frame (`0x0800`):** wrap the IP packet (Layer 3) inside an Ethernet frame addressed to the destination MAC (Layer 2).
+5. **TCP handshake (`SYN`, `SYN-ACK`, `ACK`):** open a connection to a port, or see immediately whether the port is closed (`RST` -> `Connection refused`) vs silently dropped by a firewall (repeated `SYN` -> `timed out`).
+
+### Script saved in this step
+- [`scripts/trace.sh`](scripts/trace.sh) -> wraps any command with `tcpdump` so you see only the exact packets that command generated (`-n` skips DNS reverse lookups; `-e` adds Ethernet MAC headers when tracing ARP; `IFACE=lo` captures local loopback traffic).
+
+### How to solve it (every command explained)
+
+#### 1. Read the capture helper and test routing decisions
+```bash
+cat bench/trace.sh
+ip route get 192.168.50.101
+ip route get 8.8.8.8
+```
+- **What `ip route get <IP>` does:** Asks the Linux kernel how it would route a single destination IP without sending any packet.
+- **What you see:**
+  - `192.168.50.101 dev enp1s0 src 192.168.50.10`: no `via <gateway>`, because `.101` is inside `192.168.50.0/24` on `enp1s0`.
+  - `8.8.8.8 via 172.16.8.1 dev enp2s0 src 172.16.8.57`: outside our local subnets, so the kernel sends it to the default gateway on `enp2s0`.
+
+#### 2. Clear the ARP cache and capture ARP + ICMP during a single ping
+```bash
+sudo ip neigh flush dev enp1s0
+ip neigh show dev enp1s0
+bench/trace.sh 'arp or icmp' -- ping -c 1 192.168.50.101
+ip neigh show dev enp1s0
+```
+- **What each command does:**
+  - `sudo ip neigh flush dev enp1s0`: wipes the cached IP-to-MAC entries on `enp1s0` so Linux is forced to do a fresh ARP lookup.
+  - `bench/trace.sh 'arp or icmp' -- ping -c 1 192.168.50.101`: captures all 4 packets on the wire:
+    1. **ARP Request (`0x0806`):** `58:47:ca:71:2e:10 > ff:ff:ff:ff:ff:ff` (broadcast): `who-has 192.168.50.101 tell 192.168.50.10`.
+    2. **ARP Reply (`0x0806`):** `02:7b:25:d4:1c:e8 > 58:47:ca:71:2e:10`: `192.168.50.101 is-at 02:7b:25:d4:1c:e8`.
+    3. **ICMP Echo Request (`0x0800`):** wrapped in unicast Ethernet MACs (`58:47:ca:71:2e:10 > 02:7b:25:d4:1c:e8`), IP `192.168.50.10 > 192.168.50.101`.
+    4. **ICMP Echo Reply (`0x0800`):** `02:7b:25:d4:1c:e8 > 58:47:ca:71:2e:10`, IP `192.168.50.101 > 192.168.50.10`.
+  - `ip neigh show dev enp1s0`: now shows `192.168.50.101 lladdr 02:7b:25:d4:1c:e8 REACHABLE` (unlike `FAILED` in Step B.1!).
+
+#### 3. Capture TCP on an open port (`22`) vs a closed port (`8080`)
+```bash
+bench/trace.sh 'tcp port 22' -- nc -zv 192.168.50.101 22
+bench/trace.sh 'tcp port 8080' -- nc -zv 192.168.50.101 8080
+```
+- **What `nc -zv` does:** Netcat zero-I/O (`-z`) verbose (`-v`) port probe: opens a TCP connection to test reachability and immediately closes it.
+- **Open port (`22/tcp`, `sshd`):**
+  1. `Flags [S]` (`SYN`): `pxe:53176 -> node01:22`
+  2. `Flags [S.]` (`SYN-ACK`): `node01:22 -> pxe:53176`
+  3. `Flags [.]` (`ACK`): `pxe:53176 -> node01:22` (3-way handshake complete!)
+  4. `Flags [F.]` (`FIN-ACK`) to close, `node01` briefly pushes its banner (`SSH-2.0-OpenSSH_9.6p1`), and `pxe` resets (`[R]`).
+- **Closed port (`8080/tcp`, nothing listening):**
+  1. `Flags [S]` (`SYN`): `pxe:53225 -> node01:8080`
+  2. `Flags [R.]` (`RST-ACK`): `node01:8080 -> pxe:53225` -> instant `Connection refused`!
+
+#### 4. Compare `Connection refused` vs a firewall `timed out`
+```bash
+cat bench/examples/syn-timeout.txt
+```
+- **What it shows:** When a firewall drops packets silently instead of rejecting them, you see the exact same `Flags [S]` (`SYN`) retransmitted after `1s`, `2s`, `4s`, `8s` with **zero replies** until `nc` gives up (`timed out`).
+
+#### 5. Capture a DNS lookup on loopback (`lo`)
+```bash
+IFACE=lo bench/trace.sh 'udp port 53' -- dig +short node01.bench.internal @192.168.50.10
+```
+- **Why `IFACE=lo`?** Because `pxe` is querying itself (`192.168.50.10 -> 192.168.50.10:53`), so the Linux kernel routes self-addressed packets over loopback (`lo`), not out onto the Ethernet wire (`enp1s0`).
+- **What you see (2 UDP packets):**
+  - Query: `192.168.50.10.53323 > 192.168.50.10.53: 32297+ A? node01.bench.internal.`
+  - Answer: `192.168.50.10.53 > 192.168.50.10.53323: 32297* 1/0/1 A 192.168.50.101`
+
+#### 6. Bonus check: why a wrong subnet mask (`/26`) breaks local routing
+```bash
+ipcalc 192.168.50.10/26
+```
+- **Why this matters:** A `/26` mask (`255.255.255.192`) only covers `192.168.50.0` to `192.168.50.63` (62 usable hosts). If `enp1s0` were configured as `/26` instead of `/24`, `pxe` would think `node01` (`192.168.50.101`) is on a different network and forward its packets to the default gateway (`172.16.8.1`) instead of ARP-ing on `enp1s0`!
+
+### Observed Packet Captures (`pxe` bench)
+
+```text
+$ ip route get 192.168.50.101
+192.168.50.101 dev enp1s0 src 192.168.50.10
+
+$ ip route get 8.8.8.8
+8.8.8.8 via 172.16.8.1 dev enp2s0 src 172.16.8.57
+
+$ bench/trace.sh 'arp or icmp' -- ping -c 1 192.168.50.101
+58:47:ca:71:2e:10 > ff:ff:ff:ff:ff:ff, ARP: Request who-has 192.168.50.101 tell 192.168.50.10
+02:7b:25:d4:1c:e8 > 58:47:ca:71:2e:10, ARP: Reply 192.168.50.101 is-at 02:7b:25:d4:1c:e8
+58:47:ca:71:2e:10 > 02:7b:25:d4:1c:e8, IPv4: 192.168.50.10 > 192.168.50.101: ICMP echo request
+02:7b:25:d4:1c:e8 > 58:47:ca:71:2e:10, IPv4: 192.168.50.101 > 192.168.50.10: ICMP echo reply
+
+$ ip neigh show dev enp1s0
+192.168.50.101 lladdr 02:7b:25:d4:1c:e8 REACHABLE
+
+$ bench/trace.sh 'tcp port 8080' -- nc -zv 192.168.50.101 8080
+192.168.50.10.53225 > 192.168.50.101.8080: Flags [S]
+192.168.50.101.8080 > 192.168.50.10.53225: Flags [R.]  -> Connection refused
+```
+
+### Troubleshooting Cheat Sheet (from B.6)
+
+| Symptom | What Happened on the Wire | Usual Root Cause |
+| --- | --- | --- |
+| `Destination Host Unreachable` (from your IP) | ARP `who-has` broadcast gets no reply | Peer powered off, cable unplugged, or wrong VLAN |
+| `Connection refused` (instant) | `SYN` -> `RST-ACK` (`[R.]`) | Host is alive and reachable, but no service listens on that port |
+| `Connection timed out` (hangs 1, 2, 4, 8s) | Repeated `SYN` (`[S]`), zero replies | Firewall/ACL silently dropping packets, or broken return route |
+| Wrong IP / `Name not known` | DNS `UDP 53` fails or returns stale `A` record | Wrong DNS server, stale record, or missing lease/hosts entry |
