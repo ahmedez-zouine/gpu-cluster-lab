@@ -14,7 +14,8 @@ html {
 
 /* ---------- Light Color & Surface Tokens ---------- */
 :root,
-[data-md-color-scheme="default"] {
+[data-md-color-scheme="default"],
+[data-md-color-scheme="slate"] {
   color-scheme: light;
   --md-default-bg-color: #f8fafc;
   --md-default-bg-color--light: rgba(248, 250, 252, 0.88);
@@ -1057,14 +1058,16 @@ html {
 .g-visitors-map {
   max-inline-size: 38rem;
   margin-inline: auto;
-  min-block-size: 13rem;
   background: transparent;
   mix-blend-mode: multiply;
 }
 
-.g-visitors-map > * {
-  max-inline-size: 100% !important;
-  margin-inline: auto !important;
+.g-visitors-frame {
+  display: block;
+  inline-size: 100%;
+  block-size: 18rem;
+  border: 0;
+  background: transparent;
 }
 
 /* ---------- Progress Page: Native Zensical Sidebars + Clean Step List ---------- */

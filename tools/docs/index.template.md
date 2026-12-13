@@ -194,8 +194,8 @@ hide:
 <h2 class="g-h" id="visitors">Visitor Map</h2>
 <span class="g-visitors-note">Live readership across the lab docs</span>
 </div>
-<div class="g-visitors-map" data-visitor-map>
-<script type="text/javascript" id="mapmyvisitors" src="https://mapmyvisitors.com/map.js?cl=080808&amp;w=a&amp;t=tt&amp;d=9ChD7i1D2T_sHr382C3wYWz_DKj9rMN2gZ2nwKgj2Wg&amp;co=ffffff&amp;cmo=3acc3a&amp;cmn=ff5353&amp;ct=2170e0"></script>
+<div class="g-visitors-map">
+<iframe class="g-visitors-frame" title="Visitor Map" loading="lazy" scrolling="no" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcdoc="&lt;!doctype html&gt;&lt;html lang='en'&gt;&lt;head&gt;&lt;meta charset='utf-8'&gt;&lt;style&gt;html,body{margin:0;padding:0;background:transparent;overflow:hidden;text-align:center}img,canvas,div,a{max-width:100%!important;margin:0 auto!important}&lt;/style&gt;&lt;/head&gt;&lt;body&gt;&lt;script type='text/javascript' id='mapmyvisitors' src='https://mapmyvisitors.com/map.js?cl=080808&amp;amp;w=a&amp;amp;t=tt&amp;amp;d=9ChD7i1D2T_sHr382C3wYWz_DKj9rMN2gZ2nwKgj2Wg&amp;amp;co=ffffff&amp;amp;cmo=3acc3a&amp;amp;cmn=ff5353&amp;amp;ct=2170e0'&gt;&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;"></iframe>
 </div>
 </div>
 </div>
