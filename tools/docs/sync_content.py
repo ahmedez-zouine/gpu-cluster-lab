@@ -119,30 +119,29 @@ def stub_page(key: str, sec: dict) -> str:
     return "\n".join(lines)
 
 
-def roadmap_html(sections: dict[str, dict], prefix: str, interactive: bool = True) -> str:
-    """One row per phase, one port per step: filled = done, hollow = to do."""
+def roadmap_html(sections: dict[str, dict], prefix: str, next_id: str = "", interactive: bool = True) -> str:
+    """One row per phase, one port per step: green = done, accent = next, hollow = to do."""
     out = ['<div data-roadmap-root>']
     if interactive:
-        done_sec = sum(1 for s in sections.values() if s["total"] and s["done"] >= s["total"])
-        active_sec = sum(1 for s in sections.values() if 0 < s["done"] < s["total"])
+        phase_count = sum(1 for k in sections if k.startswith("Phase"))
+        track_count = sum(1 for k in sections if k.startswith("Track"))
         out.append(
-            '  <div class="g-section-head">'
+            '<div class="g-section-head">'
             '<div><h2 class="g-h" id="roadmap">Roadmap</h2>'
-            '<p class="g-sub">One row per phase, one switch port per step. Hover any port to inspect it</p></div>'
-            '<div class="g-filter-bar" role="group" aria-label="Filter roadmap sections">'
-            f'<button type="button" class="g-filter-btn is-active" data-roadmap-filter="all" aria-pressed="true">All ({len(sections)})</button>'
-            '<button type="button" class="g-filter-btn" data-roadmap-filter="phase" aria-pressed="false">Phases (10)</button>'
-            '<button type="button" class="g-filter-btn" data-roadmap-filter="track" aria-pressed="false">Tracks (4)</button>'
-            f'<button type="button" class="g-filter-btn" data-roadmap-filter="done" aria-pressed="false">Done ({done_sec})</button>'
-            f'<button type="button" class="g-filter-btn" data-roadmap-filter="active" aria-pressed="false">In progress ({active_sec})</button>'
+            '<p class="g-sub">One row per section, one square per step. Click any row to open its notes.</p></div>'
+            '<div class="g-seg" role="group" aria-label="Filter roadmap sections">'
+            f'<button type="button" class="g-seg-btn is-active" data-roadmap-filter="all" aria-pressed="true">All ({len(sections)})</button>'
+            f'<button type="button" class="g-seg-btn" data-roadmap-filter="phase" aria-pressed="false">Phases ({phase_count})</button>'
+            f'<button type="button" class="g-seg-btn" data-roadmap-filter="track" aria-pressed="false">Tracks ({track_count})</button>'
             "</div></div>"
         )
-    out.append('  <div class="g-panel-wrap">')
+    out.append('<div class="g-panel-wrap">')
     out.append(
-        '    <div class="g-panel-topbar">'
-        '<span class="g-port-readout" data-port-readout>sw-core01 // hover any port square to inspect its step</span>'
+        '<div class="g-panel-topbar">'
+        '<span class="g-port-readout" data-port-readout>Hover any step square to inspect it</span>'
         '<span class="g-panel-legend">'
         '<span><i class="g-port on"></i>Done</span>'
+        '<span><i class="g-port next"></i>Next</span>'
         '<span><i class="g-port"></i>To do</span>'
         "</span></div>"
     )
@@ -154,33 +153,41 @@ def roadmap_html(sections: dict[str, dict], prefix: str, interactive: bool = Tru
         group = "phase" if key.startswith("Phase") else "track"
         css, text = status(sec["done"], sec["total"])
         state = f'<small class="is-{css}">{text}</small>' if css != "todo" else ""
-        ports = "".join(
-            f'<i class="g-port{" on" if item["done"] else ""}" '
-            f'data-step="{html.escape(item["id"])} · {html.escape(item["text"])}" '
-            f'title="{html.escape(item["id"])} · {html.escape(item["text"])}"></i>'
-            for item in sec["items"]
-        )
+        port_tags = []
+        for item in sec["items"]:
+            if item["done"]:
+                pcls = "g-port on"
+            elif next_id and item["id"] == next_id:
+                pcls = "g-port next"
+            else:
+                pcls = "g-port"
+            port_tags.append(
+                f'<i class="{pcls}" '
+                f'data-step="{html.escape(item["id"])} · {html.escape(item["text"])}" '
+                f'title="{html.escape(item["id"])} · {html.escape(item["text"])}"></i>'
+            )
+        ports = "".join(port_tags)
         out.append(
-            f'    <a class="g-row" href="{prefix}{folder}/" data-group="{group}" data-state="{css}">'
+            f'<a class="g-row" href="{prefix}{folder}/" data-group="{group}" data-state="{css}">'
             f'<span class="g-key">{html.escape(key)}</span>'
             f'<span class="g-name">{html.escape(label)}{state}</span>'
             f'<span class="g-ports">{ports}</span>'
             f'<span class="g-count">{sec["done"]}/{sec["total"]}</span>'
             f"</a>"
         )
-    out.append("  </div>")
+    out.append("</div>")
     out.append("</div>")
     return "\n".join(out)
 
 
-def next_step_info(sections: dict[str, dict]) -> tuple[str, str, str]:
-    """Return (label, step_id, folder) for the first incomplete step."""
+def next_step_info(sections: dict[str, dict]) -> tuple[str, str, str, str]:
+    """Return (label, step_id, folder, section_key) for the first incomplete step."""
     for key in ORDER:
         for item in sections.get(key, {}).get("items", []):
             if not item["done"]:
                 folder, _ = SECTIONS[key]
-                return f"{item['id']} · {item['text']}", item["id"], folder
-    return "All steps complete", "", ""
+                return f"{item['id']} · {item['text']}", item["id"], folder, key
+    return "All steps complete", "", "phases/phase-00-foundations", "Phase 0"
 
 
 def next_step(sections: dict[str, dict]) -> str:
@@ -233,7 +240,7 @@ def progress_page(sections: dict[str, dict], done: int, total: int) -> str:
     phase_keys = [k for k in ORDER if k.startswith("Phase") and k in sections]
     track_keys = [k for k in ORDER if k.startswith("Track") and k in sections]
 
-    next_label, next_id, next_folder = next_step_info(sections)
+    next_label, next_id, next_folder, _ = next_step_info(sections)
     overall_pct = pct(done, total)
     next_link = (
         f'<a class="g-prog-next" href="../{next_folder}/">Next: {html.escape(next_label)} &rarr;</a>'
@@ -313,6 +320,9 @@ def main() -> None:
 
     (DOCS / "progress.md").write_text(progress_page(sections, done, total), encoding="utf-8")
 
+    next_label, next_id, next_folder, next_key = next_step_info(sections)
+    next_cta = f"Start at {next_key}" if done == 0 else (f"Continue {next_key}" if next_id else "Browse notes")
+
     page = TEMPLATE.read_text(encoding="utf-8")
     tokens = {
         "{{STEPS_DONE}}": str(done),
@@ -320,8 +330,10 @@ def main() -> None:
         "{{STEPS_PCT}}": f"{pct(done, total):.1f}",
         "{{SECTIONS_DONE}}": str(phases_done),
         "{{SECTIONS_TOTAL}}": str(len(sections)),
-        "{{NEXT_STEP}}": html.escape(next_step(sections)),
-        "{{ROADMAP}}": roadmap_html(sections, ""),
+        "{{NEXT_STEP}}": html.escape(next_label),
+        "{{NEXT_FOLDER}}": next_folder,
+        "{{NEXT_CTA}}": html.escape(next_cta),
+        "{{ROADMAP}}": roadmap_html(sections, "", next_id=next_id),
     }
     for token, value in tokens.items():
         page = page.replace(token, value)

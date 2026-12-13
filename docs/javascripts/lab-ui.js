@@ -14,7 +14,6 @@
       allow: "sre-laptop & MAAS controller -> TCP 443",
       deny: "VLAN 30 researchers -> Any (ACL enforced in Step 1.10)",
       nodes: ["laptop", "mgmt01", "storage01", "gpu01", "gpu02", "gpu03", "gpu04"],
-      colorVar: "var(--vlan-10)",
     },
     "20": {
       id: "20",
@@ -26,7 +25,6 @@
       allow: "Ansible controller -> TCP 22; Compute -> DNS 53, NTP 123",
       deny: "VLAN 30 direct SSH -> Any; Compute -> direct Internet",
       nodes: ["mgmt01", "storage01", "gpu01", "gpu02", "gpu03", "gpu04"],
-      colorVar: "var(--vlan-20)",
     },
     "30": {
       id: "30",
@@ -38,7 +36,6 @@
       allow: "Researchers -> portal01, JupyterHub, approved inference APIs",
       deny: "Researchers -> VLAN 10 BMC & VLAN 20 OS SSH",
       nodes: ["ws", "mgmt01", "storage01", "gpu01", "gpu02", "gpu03", "gpu04"],
-      colorVar: "var(--vlan-30)",
     },
     "40": {
       id: "40",
@@ -50,7 +47,6 @@
       allow: "PXE nodes -> mgmt01 MAAS (DHCP 67/68, TFTP 69, HTTP)",
       deny: "All other VLANs -> Any (default deny)",
       nodes: ["mgmt01", "storage01", "gpu01", "gpu02", "gpu03", "gpu04"],
-      colorVar: "var(--vlan-40)",
     },
     "50": {
       id: "50",
@@ -62,7 +58,6 @@
       allow: "Compute & mgmt -> storage01 backend shares",
       deny: "External / researcher direct storage backend access",
       nodes: ["mgmt01", "storage01", "gpu01", "gpu02", "gpu03", "gpu04"],
-      colorVar: "var(--vlan-50)",
     },
     "60": {
       id: "60",
@@ -74,7 +69,6 @@
       allow: "gpu01-gpu04 East-West collective traffic (NCCL / all-reduce)",
       deny: "Non-GPU hosts and external routing",
       nodes: ["gpu01", "gpu02", "gpu03", "gpu04"],
-      colorVar: "var(--vlan-60)",
     },
   };
 
@@ -115,9 +109,11 @@
         const port = e.target.closest(".g-port");
         if (!port) return;
         const step = port.dataset.step || port.getAttribute("title") || "";
-        const status = port.classList.contains("on") ? "Done" : "To do";
+        const isDone = port.classList.contains("on");
+        const isNext = port.classList.contains("next");
+        const status = isDone ? "Done" : isNext ? "Next" : "To do";
         readout.textContent = `${step} · ${status}`;
-        readout.dataset.state = port.classList.contains("on") ? "done" : "todo";
+        readout.dataset.state = isDone ? "done" : isNext ? "next" : "todo";
       });
       root.addEventListener("mouseleave", () => {
         readout.textContent = defaultReadout;
@@ -145,7 +141,6 @@
     function select(vlanId) {
       const v = VLANS[vlanId];
       if (!v) return;
-      box.style.setProperty("--active-vlan", v.colorVar);
       tabs.forEach((btn) => {
         const on = btn.dataset.vlanBtn === vlanId;
         btn.setAttribute("aria-selected", String(on));
