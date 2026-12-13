@@ -1,0 +1,10 @@
+# Static address for the bench interface (enp1s0).
+# The uplink (enp2s0) stays on DHCP in 50-cloud-init.yaml.
+network:
+  version: 2
+  ethernets:
+    enp1s0:
+      addresses: [192.168.50.10/24]
+      nameservers:
+        addresses: [192.168.50.10]
+        search: [bench.internal]

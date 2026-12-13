@@ -63,8 +63,9 @@ gpu-cluster-lab/
 ├── assets/                    # Lab diagrams and screenshots
 ├── README.md                  # Overview and phase progress
 ├── STEPS.md                   # Full 150-step checklist
-├── phase-0/ ...               # Notes, configs, and logs by phase
-└── track-m/ ...               # Notes and incident write-ups by track
+├── phases/
+│   └── phase-00-foundations/  # Notes and configs per phase
+└── tracks/                    # Notes and incident runbooks per track
 ```
 
 On every push or pull request to `main`, [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs four checks:
