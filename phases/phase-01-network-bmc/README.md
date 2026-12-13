@@ -120,3 +120,66 @@ feature lldp
 - **Access vs Trunk:** use `switchport mode access` for single-VLAN endpoints (BMCs, workstations, initial PXE); later in Phase 2 (`2.2`), `NIC1` becomes a trunk carrying both `VLAN 40` and `VLAN 20`.
 - **Always label switch ports (`description`)** right when you configure them so nobody unplugs or reassigns the wrong server port months later.
 - **Remember to save switch configs in production** (`copy running-config startup-config`) so VLAN and port settings survive a power outage or switch reload.
+
+---
+
+## Step 1.3: Verify cable against port
+
+### What this step is about (and why it helps)
+Writing a clean switch config does not prove the physical cable is plugged into the right port. Before assigning any IP or opening a BMC web console, we cross-check what `sw-core01` actually sees on the wire (port link state, learned MAC addresses, and LLDP neighbors) against [`assets.csv`](../phase-00-foundations/configs/assets.csv).
+
+### How to solve it (every command explained on `sw-core01`)
+
+#### 1. Check VLAN port membership
+```text
+show vlan brief
+```
+- **What it does:** Lists each VLAN, its status (`active`), and which switch ports belong to it.
+- **What to check:** `Eth1/1` and `Eth1/47` are in `VLAN 10 (BMC_OOB)`, `Eth1/3` and `Eth1/40` are in `VLAN 30 (DATA_NETWORK)`, and `Eth1/2` is in `VLAN 40 (PROVISIONING)`.
+
+#### 2. Check physical link status, speed, and transceivers
+```text
+show interface status
+```
+- **What it does:** Shows link state (`connected`, `notconnec`, or `xcvrAbsen` = no SFP module inserted), assigned VLAN, speed, and transceiver type for every port.
+- **What to check:** `Eth1/1` (`gpu01-bmc`) is `connected` at `1000 Mbps` (BMC runs on standby power), while `Eth1/2` (`gpu01-pxe`) and `Eth1/3` (`gpu01-data`) show `notconnec` because `gpu01`'s main OS/host is still powered off. `Eth1/47` (`sre-laptop`) is `notconnec` until we bring the laptop NIC up in Step `1.5`.
+
+#### 3. Check learned MAC addresses against `assets.csv`
+```text
+show mac address-table
+```
+- **What it does:** Displays the Layer 2 forwarding table: which MAC address was learned on which VLAN and switch port.
+- **What to check:** `* 10   d094.66a1.1001   dynamic   Eth1/1` matches `gpu01`'s BMC MAC (`d0:94:66:a1:10:01`) on `Eth1/1` in `VLAN 10`. (Cisco/NX-OS prints MACs in 3 dot-separated 4-hex groups instead of colons.)
+
+#### 4. Confirm physical neighbor identities with LLDP
+```text
+show lldp neighbors
+```
+- **What it does:** Shows the advertised Device ID and remote Port ID of every connected neighbor.
+- **What to check:** `bmc-J7K2QX3` (`gpu01`'s Service Tag from `assets.csv`) appears directly on `Eth1/1` with Port ID `d094.66a1.1001`, and the other five BMCs (`Eth1/4`, `1/7`, `1/10`, `1/13`, `1/16`), `ws-research01` (`Eth1/40`), and uplink firewall `fw01` (`Eth1/48`) all match the physical plan.
+
+### Observed Key Outputs (`sw-core01`)
+
+```text
+sw-core01# show mac address-table
+   VLAN     MAC Address      Type      age     Secure NTFY Ports
+---------+-----------------+--------+---------+------+----+------------------
+* 10       d094.66a1.1001    dynamic   0          F    F  Eth1/1
+* 30       00e0.4c68.1a77    dynamic   0          F    F  Eth1/40
+
+sw-core01# show lldp neighbors
+Device ID            Local Intf      Hold-time  Capability  Port ID
+bmc-J7K2QX3          Eth1/1          120        S           d094.66a1.1001
+bmc-J7K2QX4          Eth1/4          120        S           d094.66a1.1002
+bmc-J7K3RB1          Eth1/7          120        S           d094.66a1.1003
+bmc-J7K3RB2          Eth1/10         120        S           d094.66a1.1004
+bmc-F4M9TZ2          Eth1/13         120        S           d094.66a1.1005
+bmc-F4M9TZ7          Eth1/16         120        S           d094.66a1.1006
+ws-research01        Eth1/40         120        S           eno1
+fw01                 Eth1/48         120        BR          Ethernet3
+```
+
+### Quick Takeaways
+- **Fix cables, never bend the design:** if a server's BMC MAC shows up on the wrong switch port, move the physical cable to the right port instead of editing the switch config to match a miswired cable.
+- **`notconnec` vs `xcvrAbsen`:** `notconnec` means a transceiver is inserted (`25Gbase-SR`) but the far-end host is powered off or unplugged; `xcvrAbsen` means the switch SFP cage is empty.
+- **MAC + LLDP together** give 100% proof that `gpu01` (`J7K2QX3`, `d0:94:66:a1:10:01`) is physically patched into `Eth1/1` (`VLAN 10`).
