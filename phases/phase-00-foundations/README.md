@@ -438,3 +438,152 @@ node01.bench.internal
 - **Empty `meta-data` is mandatory** for `nocloud-net` autoinstall; missing `meta-data` (`404`) silently drops you into the manual installer, while `404` on `vendor-data` is harmless.
 - **`dnsmasq` dynamic DNS:** `dhcp-host` entries only resolve in DNS while the machine holds an active lease (that is why `node01` resolved and powered-off `node02` returned nothing).
 - **Security habit:** `allow-pw: false` + `authorized-keys` in `user-data` ensures freshly provisioned servers only accept SSH keys from day one.
+
+---
+
+## Step B.5: Inside the running system: boot record, names, packages, drivers
+
+### What this step is about (and why it helps)
+Now that Ubuntu 24.04.3 is installed and running on `node01`, we inspect the live server from the inside. Every freshly provisioned GPU or compute node needs the same four checks:
+1. **Boot record & disks:** confirm how the kernel booted, how long each stage took, what UEFI boot order was saved, and how disks were partitioned.
+2. **Network & DNS:** verify IP, routes (no default gateway on purpose!), and name lookup (`bench.internal`).
+3. **Packages without Internet:** see `apt update` fail with `Network is unreachable`, then point `apt` to our `apt-cacher-ng` proxy (`192.168.50.10:3142`) and install `chrony` (NTP time sync).
+4. **Drivers & Secure Boot:** trace a physical PCIe card (`04:00.0`) to its kernel driver (`tg3`) and signature, and confirm UEFI Secure Boot is enabled. This directly prepares you for Phase 4 (NVIDIA drivers are out-of-tree modules, so Secure Boot requires signing them!) and Track D (`D.9`/`D.10`).
+
+### Config saved in this step
+- [`configs/01proxy`](configs/01proxy) -> `/etc/apt/apt.conf.d/01proxy` (routes `apt` traffic through `pxe:3142`)
+
+### How to solve it (every command explained)
+
+#### A. Console login & Boot Record (`node01`)
+
+1. **Log in on the local console (`tty1`):** on the Boot bench monitor, log in with `ubuntu` / `bench-Install-01` (from `~/bench/README.md`).
+
+2. **Check server identity, OS, kernel, and hardware model**
+   ```bash
+   hostnamectl
+   ```
+   - **What it does:** Shows hostname (`node01`), OS (`Ubuntu 24.04.3 LTS`), kernel (`6.8.0-71-generic`), hardware model (`RS-1000 G2`), and BIOS version (`1.14.1`).
+
+3. **Read the exact boot parameters passed to the kernel**
+   ```bash
+   cat /proc/cmdline
+   ```
+   - **What it does:** Prints the command line GRUB passed to Linux at boot: `BOOT_IMAGE=/boot/vmlinuz-6.8.0-71-generic root=UUID=5f1e7a0c-... ro`. Notice there is no `iso-url` or `autoinstall` anymore, proving it booted from the local disk.
+
+4. **Measure boot time per stage and find the slowest services**
+   ```bash
+   systemd-analyze
+   systemd-analyze blame | head -5
+   ```
+   - **What it does:** `systemd-analyze` splits boot time into firmware (`11.2s`) + loader (`3.9s`) + kernel (`4.1s`) + userspace (`14.6s`) = `33.8s`. `blame` lists services from slowest to fastest (`systemd-networkd-wait-online.service` took `6.4s` waiting for links).
+
+5. **Inspect UEFI boot entries saved in motherboard NVRAM**
+   ```bash
+   sudo efibootmgr
+   ```
+   - **What it does:** Lists UEFI firmware boot targets. `BootOrder: 0005,0001` puts `Boot0005* ubuntu` (`\EFI\ubuntu\shimx64.efi` on disk) first and `Boot0001* PXE Device 1` second. That is why the server boots from disk now instead of reinstalling over PXE.
+
+6. **Inspect disks and partitions**
+   ```bash
+   lsblk
+   ```
+   - **What it does:** Lists all block devices (`lsblk` = list block devices). Shows `sda` (`447.1G`) split into `sda1` (`1G`, `/boot/efi`) and `sda2` (`446.1G`, `/`), while the second 480 GB SSD (`sdb`) is untouched and empty.
+
+7. **Read kernel hardware logs and systemd boot logs**
+   ```bash
+   sudo dmesg | grep -i -E 'secure|tg3|sda'
+   journalctl -b --no-pager | tail -4
+   ```
+   - **What each command does:**
+     - `dmesg` prints kernel ring-buffer messages from boot; `grep -i -E` filters case-insensitively (`-i`) with extended regex (`-E`) for Secure Boot, the `tg3` NIC driver (`eth0` renamed to `eno8303`, link up `1000 Mbps`), and `sda` disk mount.
+     - `journalctl -b` shows logs from the current boot (`-b`), and `tail -4` shows the last 4 lines confirming `sshd` started on port `22`.
+
+#### B. Network & Name Resolution (`node01`)
+
+8. **Check interfaces, routes, and DNS resolver**
+   ```bash
+   ip -br addr
+   ip route
+   resolvectl status
+   getent hosts pxe
+   ```
+   - **What each proves:**
+     - `ip -br addr`: `eno8303` is `UP` with `192.168.50.101/24` (from DHCP); `eno8403` is `DOWN` (unplugged).
+     - `ip route`: only local routes on `192.168.50.0/24` exist, with **no `default` route** on purpose (compute nodes should not have direct Internet access).
+     - `resolvectl status`: `eno8303` learned DNS server `192.168.50.10` and search domain `bench.internal` from DHCP.
+     - `getent hosts pxe`: resolves short name `pxe` -> `192.168.50.10 pxe.bench.internal` using the search domain `bench.internal`.
+
+#### C. Installing Packages via APT Proxy (No Direct Internet)
+
+9. **Prove direct `apt update` fails without Internet**
+   ```bash
+   sudo apt update
+   ```
+   - **What happens:** Fails immediately with `connect (101: Network is unreachable)` because `node01` has no default route out to `archive.ubuntu.com`.
+
+10. **Point `apt` to the `apt-cacher-ng` proxy on `pxe:3142` and update again**
+    ```bash
+    echo 'Acquire::http::Proxy "http://192.168.50.10:3142";' | sudo tee /etc/apt/apt.conf.d/01proxy
+    sudo apt update
+    ```
+    - **What `| sudo tee` does:** Writes the proxy line into `/etc/apt/apt.conf.d/01proxy` as `root` (`sudo echo ... > /etc/...` would fail because shell redirection runs as your normal user, whereas `tee` runs under `sudo`).
+    - **Result:** `apt update` now succeeds at `2,313 kB/s` through `pxe:3142` without giving `node01` any direct Internet routing!
+
+11. **Install `chrony` (NTP time sync) and verify it**
+    ```bash
+    sudo apt install -y chrony
+    systemctl status chrony --no-pager
+    dpkg -l chrony
+    ```
+    - **What it does:** Installs `chrony` (automatically removing basic `systemd-timesyncd`), confirms `chrony.service` is `active (running)` via `systemctl status`, and verifies the exact installed package version (`ii chrony 4.5-1ubuntu4.2`) via `dpkg -l` (`ii` = desired Install, status Installed).
+    - **Why NTP matters in clusters:** Kerberos/FreeIPA, MUNGE (Slurm auth), TLS certificates, and log correlation all break if clocks drift across cluster nodes.
+
+#### D. Hardware Drivers & Secure Boot (`node01`)
+
+12. **Inspect the PCIe NIC, its kernel module, firmware, and Secure Boot state**
+    ```bash
+    lspci -nnk -s 04:00.0
+    modinfo tg3 | grep -E 'filename|description|signer|intree'
+    sudo ethtool -i eno8303
+    mokutil --sb-state
+    ```
+    - **What each command shows:**
+      - `lspci -nnk -s 04:00.0`: shows the exact PCI device at slot `04:00.0` (Broadcom NetXtreme BCM5720, vendor:device `[14e4:165f]`, `-nn` = names + numeric IDs, `-k` = kernel driver in use: `tg3`).
+      - `modinfo tg3`: shows module file (`tg3.ko.zst`), `intree: Y` (built directly into the Ubuntu kernel tree), and `signer: Build time autogenerated kernel key`.
+      - `sudo ethtool -i eno8303`: shows the NIC driver (`tg3`), firmware version (`FFV22.71.3 bc 5720-v1.39`), and PCI bus address (`0000:04:00.0`) linking the Linux interface name (`eno8303`) back to the hardware slot.
+      - `mokutil --sb-state`: prints `SecureBoot enabled`. Because `tg3` is `intree: Y` and signed by Ubuntu's kernel key, Secure Boot loads it automatically. Out-of-tree drivers (like NVIDIA GPU drivers in Phase 4) must be signed with an enrolled MOK (Machine Owner Key) or Secure Boot will block them.
+
+### Observed Key Outputs (`node01`)
+
+```text
+$ sudo efibootmgr
+BootCurrent: 0005
+BootOrder: 0005,0001
+Boot0001* PXE Device 1: Embedded NIC 1 Port 1 Partition 1
+Boot0005* ubuntu  HD(1,GPT,...)/File(\EFI\ubuntu\shimx64.efi)
+
+$ lsblk
+sda      447.1G disk
+├─sda1       1G part /boot/efi
+└─sda2   446.1G part /
+sdb      447.1G disk
+
+$ ip route
+192.168.50.0/24 dev eno8303 proto kernel scope link src 192.168.50.101 metric 100
+192.168.50.10 dev eno8303 proto dhcp scope link src 192.168.50.101 metric 100
+
+$ modinfo tg3 | grep -E 'filename|description|signer|intree'
+filename:       /lib/modules/6.8.0-71-generic/kernel/drivers/net/ethernet/broadcom/tg3.ko.zst
+description:    Broadcom Tigon3 ethernet driver
+intree:         Y
+signer:         Build time autogenerated kernel key
+
+$ mokutil --sb-state
+SecureBoot enabled
+```
+
+### Quick Takeaways
+- **No default route on compute nodes is intentional:** servers stay off the Internet and reach packages only through controlled proxies or offline mirrors (`01proxy` -> `pxe:3142`).
+- **`ethtool -i <iface>` -> `lspci -nnk -s <bus>` -> `modinfo <driver>`** is the fastest way to trace any Linux network/GPU device down to its physical PCI slot, firmware, and driver signature.
+- **`SecureBoot enabled` + `Kernel is locked down`** means every kernel module must be signed (in-tree drivers like `tg3` work out of the box; third-party drivers like NVIDIA need a signed module + MOK key enrolled).
