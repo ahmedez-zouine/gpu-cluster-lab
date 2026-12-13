@@ -13,13 +13,21 @@ One key hardware detail: the **BMC (Baseboard Management Controller)** runs on s
 
 ### Physical Connections Completed (`gpu01` · `R01-U10` · Service Tag `J7K2QX3`)
 
-| Server Port | Cable / Media | Connected To | Planned Network |
+<p align="center">
+  <img src="assets/step-1.1-gpu01-cabling.png" alt="gpu01 rear panel cabled to PDU-A, PDU-B, and sw-core01 ports Eth1/1 (BMC), Eth1/2 (NIC1), Eth1/3 (NIC2)" width="820" />
+  <br />
+  <sub><em>Step 1.1 cabling: PSU 1 to PDU-A, PSU 2 to PDU-B, BMC to Eth1/1, NIC1 to Eth1/2, and NIC2 to Eth1/3 on sw-core01.</em></sub>
+</p>
+
+| Server Port | Cable / Transceiver | Connected To | Planned Network |
 | --- | --- | --- | --- |
-| `PSU 1` | Power cord | `PDU-A` | A-side power feed |
-| `PSU 2` | Power cord | `PDU-B` | B-side redundant power feed |
-| `BMC` (dedicated OOB) | Copper + SFP module | `sw-core01 Eth1/1` | `VLAN 10` (`BMC_OOB`, `10.10.0.11`) |
-| `NIC1` (PXE / Mgmt) | 25G fiber | `sw-core01 Eth1/2` | `VLAN 40` / `VLAN 20` (`10.20.0.11`) |
-| `NIC2` (Data) | 25G fiber | `sw-core01 Eth1/3` | `VLAN 30` (`DATA_NETWORK`) |
+| `PSU 1` | Power cord (`C13 to C14`) | `PDU-A` (feed A) | Primary power feed |
+| `PSU 2` | Power cord (`C13 to C14`) | `PDU-B` (feed B) | Redundant power feed |
+| `BMC` (dedicated OOB) | `Cat6` patch + `1000BASE-T SFP` | `sw-core01 Eth1/1` (`48x SFP28`) | `VLAN 10` (`BMC_OOB`, `10.10.0.11`) |
+| `NIC1` (PXE / Mgmt) | `OM4` fiber + `2x 25GBASE-SR SFP28` | `sw-core01 Eth1/2` | `VLAN 40` / `VLAN 20` (`10.20.0.11`) |
+| `NIC2` (Data) | `OM4` fiber + `2x 25GBASE-SR SFP28` | `sw-core01 Eth1/3` | `VLAN 30` (`DATA_NETWORK`) |
+
+- **Server label:** Service Tag `J7K2QX3`, BMC MAC `d0:94:66:a1:10:01`, initial BMC user `root` (rotated in Step `1.6`).
 
 ### Verification
 - Both redundant PSUs connected to separate PDUs (`PDU-A` and `PDU-B`).
