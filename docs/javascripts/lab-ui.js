@@ -292,33 +292,28 @@
     render();
   }
 
-  let bootCount = 0;
-
-  function initVisitorMap() {
-    const mount = document.querySelector("[data-visitor-map]");
-    if (!mount || mount.dataset.bound === "1") return;
-    mount.dataset.bound = "1";
-    // On the initial full page load, the inline <script id="mapmyvisitors"> already runs natively.
-    // On subsequent Zensical instant navigations, innerHTML scripts are inert, so re-inject it cleanly.
-    if (bootCount <= 1) return;
-    const inline = mount.querySelector("script#mapmyvisitors");
-    if (!inline || mount.querySelector("canvas, iframe, img, div, a")) return;
-    const src = inline.getAttribute("src");
-    if (!src) return;
-    const fresh = document.createElement("script");
-    fresh.type = "text/javascript";
-    fresh.id = "mapmyvisitors";
-    fresh.src = src;
-    inline.replaceWith(fresh);
+  function enforceLightPalette() {
+    if (document.body) {
+      document.body.setAttribute("data-md-color-scheme", "default");
+    }
+    try {
+      for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+        const k = localStorage.key(i);
+        if (k && k.endsWith(".__palette")) {
+          localStorage.removeItem(k);
+        }
+      }
+    } catch (_) {
+      // Ignore storage access restrictions
+    }
   }
 
   function boot() {
-    bootCount += 1;
+    enforceLightPalette();
     initRoadmap();
     initVlanInspector();
     initProgressFilter();
     initReadingBar();
-    initVisitorMap();
   }
 
   if (window.document$ && typeof window.document$.subscribe === "function") {
