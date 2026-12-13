@@ -41,11 +41,27 @@ ping -c 2 192.168.50.101
 ip neigh show dev enp1s0
 ```
 
-### Expected Verification
-- `ip -br addr show enp1s0` reports `UP` with `192.168.50.10/24`.
-- `ip route` shows a direct link-scoped route `192.168.50.0/24 dev enp1s0 proto kernel scope link src 192.168.50.10` (so traffic to `192.168.50.101` goes straight out `enp1s0` without hitting the default gateway).
-- `ping -c 2 192.168.50.101` fails with `Destination Host Unreachable` because `node01` is powered off and never replies to ARP Who-Has.
-- `ip neigh show dev enp1s0` shows `192.168.50.101 FAILED` (L2 ARP resolution failed before any ICMP echo could even be sent).
+### Observed Output (`pxe` bench)
+
+```text
+$ ip -br addr show enp1s0
+enp1s0           UP             192.168.50.10/24 fe80::5a47:caff:fe71:2e10/64
+
+$ ip route
+default via 172.16.8.1 dev enp2s0 proto dhcp src 172.16.8.57 metric 100
+172.16.8.0/24 dev enp2s0 proto kernel scope link src 172.16.8.57 metric 100
+172.16.8.1 dev enp2s0 proto dhcp scope link src 172.16.8.57 metric 100
+192.168.50.0/24 dev enp1s0 proto kernel scope link src 192.168.50.10
+
+$ ping -c 2 192.168.50.101
+From 192.168.50.10 icmp_seq=1 Destination Host Unreachable
+From 192.168.50.10 icmp_seq=2 Destination Host Unreachable
+2 packets transmitted, 0 received, +2 errors, 100% packet loss
+```
+
+- `ip route` confirms `192.168.50.0/24` is directly reachable on `enp1s0` (`scope link`), while default internet/office traffic stays on `enp2s0` (`172.16.8.1`).
+- `ping` fails from `192.168.50.10` (`Destination Host Unreachable`): negative test passed because `node01` is powered off and cannot answer ARP.
+- Next check (`ip neigh show dev enp1s0`): confirms `192.168.50.101 FAILED` in the local ARP cache.
 
 ### Key Takeaways & Gotchas
 - Never plug a bench DHCP network into an office/production LAN: two DHCP servers on the same broadcast domain will break both.
