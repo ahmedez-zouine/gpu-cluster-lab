@@ -24,13 +24,8 @@ hide:
 </div>
 </div>
 <figure class="g-shot">
-<div class="g-shot-media">
-<img src="assets/cluster-room.jpg" alt="Isometric 3D lab room: access door, crash cart with admin laptop, two racks holding GPU nodes and sw-core01, and researcher workstation" loading="eager" fetchpriority="high" />
-</div>
-<figcaption class="g-shot-bar">
-<span>2 racks · 6 servers · 16 GPUs · 6 VLANs</span>
-<span>Click to zoom</span>
-</figcaption>
+<img src="assets/cluster-room-light.png" width="1254" height="659" alt="Isometric 3D lab room: access door, crash cart with admin laptop, two racks holding GPU nodes and sw-core01, and researcher workstation" loading="eager" fetchpriority="high" />
+<figcaption class="g-shot-bar">2 racks &middot; 6 servers &middot; 16 GPUs &middot; 6 VLANs &middot; click to zoom</figcaption>
 </figure>
 </div>
 </div>

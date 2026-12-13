@@ -314,9 +314,10 @@ def main() -> None:
             (dst / "index.md").write_text(stub_page(key, sec), encoding="utf-8")
 
     (DOCS / "assets").mkdir(parents=True, exist_ok=True)
-    hero = ROOT / "assets" / "cluster-room.jpg"
-    if hero.exists():
-        shutil.copy2(hero, DOCS / "assets" / "cluster-room.jpg")
+    for hero_name in ("cluster-room-light.png", "cluster-room.jpg"):
+        hero = ROOT / "assets" / hero_name
+        if hero.exists():
+            shutil.copy2(hero, DOCS / "assets" / hero_name)
 
     (DOCS / "progress.md").write_text(progress_page(sections, done, total), encoding="utf-8")
 
