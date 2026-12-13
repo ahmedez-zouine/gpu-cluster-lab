@@ -12,7 +12,7 @@ hide:
 <h1 class="g-title">Bare-metal GPU cluster, built end to end</h1>
 <p class="g-lead">Build notes, terminal logs, and sanitized configs across 150 steps: PXE, VLANs, BMC/Redfish, MAAS, Ansible, Slurm, ZFS, and day-two incidents.</p>
 <div class="g-actions">
-<a class="g-btn g-btn--primary" href="{{NEXT_FOLDER}}/">{{NEXT_CTA}} &rarr;</a>
+<a class="g-btn g-btn--primary" href="{{NEXT_FOLDER}}/">{{NEXT_CTA}}<span class="g-btn-arrow" aria-hidden="true">&rarr;</span></a>
 <a class="g-btn g-btn--quiet" href="progress/">All {{STEPS_TOTAL}} steps</a>
 </div>
 <div class="g-progress">
@@ -185,5 +185,17 @@ hide:
 <span class="g-area-go" aria-hidden="true">&rarr;</span>
 </div>
 </a>
+</div>
+</div>
+
+<div class="g-visitors-wrap">
+<div class="g-visitors">
+<div class="g-visitors-head">
+<h2 class="g-h" id="visitors">Visitor Map</h2>
+<span class="g-visitors-note">Live readership across the lab docs</span>
+</div>
+<div class="g-visitors-map" data-visitor-map>
+<script type="text/javascript" id="mapmyvisitors" src="https://mapmyvisitors.com/map.js?cl=080808&amp;w=a&amp;t=tt&amp;d=9ChD7i1D2T_sHr382C3wYWz_DKj9rMN2gZ2nwKgj2Wg&amp;co=ffffff&amp;cmo=3acc3a&amp;cmn=ff5353&amp;ct=2170e0"></script>
+</div>
 </div>
 </div>

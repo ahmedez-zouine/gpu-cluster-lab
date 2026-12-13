@@ -155,7 +155,8 @@ html {
 [data-roadmap-root],
 .g-section-head,
 .g-inspector,
-.g-areas-wrap {
+.g-areas-wrap,
+.g-visitors-wrap {
   max-inline-size: 56rem;
   margin-inline: auto;
 }
@@ -224,64 +225,61 @@ html {
 .g-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  align-items: center;
+  gap: 0.45rem;
 }
 
 .md-typeset .g-btn {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  block-size: 2rem;
-  padding-inline: 0.85rem;
-  border-radius: 0.45rem;
-  font-size: 0.72rem;
+  block-size: 1.9rem;
+  padding-inline: 0.95rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
   font-weight: 500;
   text-decoration: none;
   border: 1px solid transparent;
-  transition: background-color 150ms var(--g-ease), border-color 150ms var(--g-ease), box-shadow 150ms var(--g-ease), transform 140ms var(--g-ease);
+  transition: background-color 150ms var(--g-ease), border-color 150ms var(--g-ease), color 150ms var(--g-ease), box-shadow 150ms var(--g-ease), transform 140ms var(--g-ease);
 }
 
 .md-typeset .g-btn:active {
   transform: translateY(0) scale(0.985);
 }
 
+.g-btn-arrow {
+  display: inline-block;
+  transition: transform 150ms var(--g-ease);
+}
+
+.md-typeset .g-btn:hover .g-btn-arrow {
+  transform: translateX(3px);
+}
+
 .md-typeset .g-btn--primary {
   background: var(--md-accent-fg-color);
   color: #ffffff;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 1px 2px rgba(15, 23, 42, 0.08),
-    0 6px 16px -4px rgba(3, 105, 161, 0.36);
+  box-shadow: 0 4px 12px -3px rgba(3, 105, 161, 0.28);
 }
 
 .md-typeset .g-btn--primary:hover {
   background: var(--g-accent-hover);
   color: #ffffff;
   transform: translateY(-1px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.26),
-    0 2px 4px rgba(15, 23, 42, 0.10),
-    0 10px 22px -4px rgba(3, 105, 161, 0.44);
+  box-shadow: 0 7px 16px -4px rgba(3, 105, 161, 0.36);
 }
 
 .md-typeset .g-btn--quiet {
-  background: var(--g-card);
-  color: var(--g-text);
-  border-color: var(--g-line-strong);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 1px 2px rgba(15, 23, 42, 0.05),
-    0 5px 12px -4px rgba(15, 23, 42, 0.10);
+  background: transparent;
+  color: var(--g-text-2);
+  border-color: var(--g-line);
 }
 
 .md-typeset .g-btn--quiet:hover {
-  border-color: var(--md-accent-fg-color);
+  background: var(--g-card);
+  border-color: var(--g-line-strong);
   color: var(--g-text);
-  transform: translateY(-1px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 2px 4px rgba(15, 23, 42, 0.06),
-    0 8px 18px -4px rgba(3, 105, 161, 0.16);
+  box-shadow: var(--g-shadow-sm);
 }
 
 .md-typeset .g-btn:focus-visible,
@@ -990,6 +988,44 @@ html {
 .md-typeset a.g-area:hover .g-area-go {
   transform: translateX(3px);
   color: var(--md-accent-fg-color);
+}
+
+/* ---------- Visitor Map (Clean, Borderless, Natural Blend) ---------- */
+.g-visitors-wrap {
+  margin-block: 0.4rem 1.8rem;
+}
+
+.g-visitors {
+  padding-block-start: 1.6rem;
+  border-block-start: 1px solid var(--g-line);
+}
+
+.g-visitors-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.4rem 1rem;
+  margin-block-end: 1.1rem;
+}
+
+.g-visitors-note {
+  font-family: var(--md-code-font-family);
+  font-size: 0.64rem;
+  color: var(--g-text-3);
+}
+
+.g-visitors-map {
+  max-inline-size: 38rem;
+  margin-inline: auto;
+  min-block-size: 13rem;
+  background: transparent;
+  mix-blend-mode: multiply;
+}
+
+.g-visitors-map > * {
+  max-inline-size: 100% !important;
+  margin-inline: auto !important;
 }
 
 /* ---------- Progress Page: Native Zensical Sidebars + Clean Step List ---------- */
