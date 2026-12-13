@@ -309,3 +309,281 @@ When `node01` power-cycles now, every step up to HTTP succeeds:
 - **Why PXE uses two protocols:** TFTP (`69/udp`) is tiny and simple enough for motherboard firmware to fetch the small loader/kernel; HTTP (`80/tcp`) is fast and reliable for the multi-gigabyte OS ISO.
 - **Two DHCP leases per PXE boot are normal:** one for the motherboard PXE firmware, and a second one after the Linux kernel takes over the NIC inside `initramfs`.
 - **`Connection refused` on port 80** means networking, routing, DHCP, TFTP, and kernel boot all worked cleanly. We just need an HTTP server (`nginx`) next in Step B.4.
+
+---
+
+## Step B.4: Install with no hands, then give it a name
+
+### What this step is about (and why it helps)
+In Step B.3, `node01` booted the Linux installer kernel and stopped because nothing was serving HTTP on `192.168.50.10:80`. In this step we finish the whole unattended installation:
+1. Install **`nginx`** (web server on port `80`) to serve the 3.2 GB Ubuntu Server ISO quickly over HTTP, plus **`apt-cacher-ng`** (APT package proxy on port `3142`) so servers do not re-download the same packages over and over.
+2. Publish the **`autoinstall`** answer files (`user-data` and `meta-data`) so Ubuntu installs itself with zero keyboard input (locale, disk layout, SSH server, authorized SSH key, auto-reboot).
+3. Watch `node01` finish installing, reboot from its own local disk (`sda`), take its fixed DHCP lease (`192.168.50.101`), appear in DNS as `node01.bench.internal`, and accept SSH login.
+
+### Configs saved in this step
+- [`configs/autoinstall/user-data`](configs/autoinstall/user-data) -> `/var/www/html/autoinstall/user-data` (unattended Ubuntu installer answers)
+- [`configs/autoinstall/meta-data`](configs/autoinstall/meta-data) -> `/var/www/html/autoinstall/meta-data` (empty file, required by `nocloud-net`)
+
+### How to solve it (every command explained)
+
+#### 1. Install `nginx` and `apt-cacher-ng`, and publish the Ubuntu ISO
+```bash
+sudo apt install -y nginx apt-cacher-ng
+sudo install -m 644 iso/ubuntu-24.04.3-live-server-amd64.iso /var/www/html/
+```
+- **What it does:** Installs the HTTP server (`nginx`, listens on TCP `80`) and APT caching proxy (`apt-cacher-ng`, listens on TCP `3142`), then copies the 3.2 GB ISO into `/var/www/html/` (nginx's default web root) with readable permissions (`644`).
+- **Why we run it:** TFTP is far too slow for a 3.2 GB ISO, so Ubuntu's netboot kernel pulls the ISO over HTTP instead. If you power-cycle right now without `autoinstall` files, the installer downloads the ISO and stops waiting for a human to click through prompts.
+
+#### 2. Read and publish the `autoinstall` answer files
+```bash
+cat bench/autoinstall/user-data
+sudo install -D -m 644 bench/autoinstall/user-data /var/www/html/autoinstall/user-data
+sudo install -D -m 644 bench/autoinstall/meta-data /var/www/html/autoinstall/meta-data
+```
+- **What `-D` does in `install -D`:** Automatically creates any missing parent folders (`/var/www/html/autoinstall/`) before copying the file.
+- **What `user-data` configures automatically:**
+  - `hostname: node01` and local user `ubuntu` (with SHA-512 hashed password for emergency console login only).
+  - `ssh.install-server: true` and `allow-pw: false`: installs OpenSSH server, disables SSH password login, and trusts `sre@pxe`'s ED25519 public key.
+  - `storage.layout.name: direct`: formats and installs directly onto the local disk (`sda`).
+  - `apt.fallback: offline-install`: allows installation to succeed without Internet access on the bench network.
+  - `shutdown: reboot`: reboots automatically when installation finishes.
+- **Why `meta-data` must exist (even though it is empty):** Cloud-init's `nocloud-net` datasource checks for `/autoinstall/meta-data` first. If nginx returns `404` for `meta-data`, cloud-init skips unattended mode and falls back to the manual interactive installer.
+
+#### 3. Test both HTTP URLs before rebooting `node01`
+```bash
+curl -I http://192.168.50.10/ubuntu-24.04.3-live-server-amd64.iso
+curl -s http://192.168.50.10/autoinstall/user-data | head -4
+```
+- **What each flag does:**
+  - `curl -I`: sends an HTTP `HEAD` request (headers only, does not download all 3.2 GB!). Confirms `HTTP/1.1 200 OK` and `Content-Length: 3213064192`.
+  - `curl -s ... | head -4`: silently (`-s`) fetches `user-data` and prints just the first 4 lines to prove it starts with `#cloud-config` and `autoinstall:`.
+- **Why we run it:** Always verify HTTP endpoints with `curl` before rebooting bare-metal hardware so you catch typos or permission errors immediately.
+
+#### 4. Power-cycle `node01` and check the nginx web log
+```bash
+sudo tail -n 5 /var/log/nginx/access.log
+```
+- **What it does:** Shows the last 5 HTTP requests served by `nginx`.
+- **What the log proves:**
+  - `GET /ubuntu-24.04.3-live-server-amd64.iso` -> `200` (`3213064192` bytes, fetched by `Wget` inside initramfs).
+  - `GET /autoinstall/meta-data` -> `200` (`0` bytes, fetched by `Cloud-Init`).
+  - `GET /autoinstall/user-data` -> `200` (`739` bytes, fetched by `Cloud-Init`).
+  - `GET /autoinstall/vendor-data` -> `404` (normal, `vendor-data` is optional).
+  - Once installed, `node01` reboots from its local disk (`sda2`, `Booted from disk`, stage 12 of 12) instead of PXE!
+
+#### 5. Inspect the active DHCP lease
+```bash
+cat /var/lib/misc/dnsmasq.leases
+```
+- **What it does:** Prints the active leases currently handed out by `dnsmasq`.
+- **What each column means:** `<expiry_unix_time> <MAC> <IP> <hostname> <client-id>`:
+  `1794320299 02:7b:25:d4:1c:e8 192.168.50.101 node01 01:02:7b:25:d4:1c:e8`.
+
+#### 6. Test forward DNS, reverse DNS, and an unleased host
+```bash
+dig +short node01.bench.internal @192.168.50.10
+dig -x 192.168.50.101 @192.168.50.10 +short
+dig +short node02.bench.internal @192.168.50.10
+```
+- **What each command checks:**
+  - `dig +short node01.bench.internal @192.168.50.10`: asks `dnsmasq` directly (`@192.168.50.10`) for the IP of `node01` -> returns `192.168.50.101` (forward `A` record).
+  - `dig -x 192.168.50.101 @192.168.50.10 +short`: reverse lookup (`-x`) from IP back to name -> returns `node01.bench.internal.` (`PTR` record).
+  - `dig +short node02.bench.internal @192.168.50.10`: returns empty! Even though `node02` is in `10-dhcp.conf`, `dnsmasq` only publishes DNS records for `dhcp-host` entries once that machine actually takes a lease.
+
+#### 7. Verify system-wide DNS resolution, ping by name, and SSH in
+```bash
+resolvectl query node01.bench.internal
+ping -c 2 node01.bench.internal
+ssh ubuntu@node01.bench.internal hostname -f
+```
+- **What each command proves:**
+  - `resolvectl query node01.bench.internal`: tests the OS resolver (`systemd-resolved`) using the DNS server we set in Netplan (`60-bench.yaml`), confirming it routes `bench.internal` queries over `enp1s0` and resolves `192.168.50.101` in `1.2ms`.
+  - `ping -c 2 node01.bench.internal`: proves L2 ARP, L3 IP, and DNS all work end to end (`0% packet loss`, `~0.38ms` RTT).
+  - `ssh ubuntu@node01.bench.internal hostname -f`: logs in over SSH with the ED25519 key injected by `autoinstall` (no password needed!) and prints `node01.bench.internal` (`-f` shows the Fully Qualified Domain Name).
+
+---
+
+### Observed Output (`pxe` bench)
+
+```text
+$ curl -I http://192.168.50.10/ubuntu-24.04.3-live-server-amd64.iso
+HTTP/1.1 200 OK
+Server: nginx/1.24.0 (Ubuntu)
+Content-Length: 3213064192
+
+$ sudo tail -n 5 /var/log/nginx/access.log
+192.168.50.101 ... "GET /ubuntu-24.04.3-live-server-amd64.iso HTTP/1.1" 200 3213064192 "-" "Wget"
+192.168.50.101 ... "GET /autoinstall/meta-data HTTP/1.1" 200 0 "-" "Cloud-Init/24.4.1-0ubuntu0~24.04.3"
+192.168.50.101 ... "GET /autoinstall/user-data HTTP/1.1" 200 739 "-" "Cloud-Init/24.4.1-0ubuntu0~24.04.3"
+192.168.50.101 ... "GET /autoinstall/vendor-data HTTP/1.1" 404 162 "-" "Cloud-Init/24.4.1-0ubuntu0~24.04.3"
+
+$ cat /var/lib/misc/dnsmasq.leases
+1794320299 02:7b:25:d4:1c:e8 192.168.50.101 node01 01:02:7b:25:d4:1c:e8
+
+$ dig +short node01.bench.internal @192.168.50.10
+192.168.50.101
+
+$ dig -x 192.168.50.101 @192.168.50.10 +short
+node01.bench.internal.
+
+$ ping -c 2 node01.bench.internal
+2 packets transmitted, 2 received, 0% packet loss, rtt avg 0.385 ms
+
+$ ssh ubuntu@node01.bench.internal hostname -f
+node01.bench.internal
+```
+
+### Quick Takeaways
+- **Why `node01` did not reinstall in a loop on reboot:** After installation, Ubuntu writes a UEFI boot entry (`ubuntu`) on the local disk (`sda`) ahead of PXE. On the next boot, firmware boots straight from disk (`root=UUID=...`) and never hits TFTP/HTTP again (you only network-boot again if you press `F12` or wipe the disk).
+- **Empty `meta-data` is mandatory** for `nocloud-net` autoinstall; missing `meta-data` (`404`) silently drops you into the manual installer, while `404` on `vendor-data` is harmless.
+- **`dnsmasq` dynamic DNS:** `dhcp-host` entries only resolve in DNS while the machine holds an active lease (that is why `node01` resolved and powered-off `node02` returned nothing).
+- **Security habit:** `allow-pw: false` + `authorized-keys` in `user-data` ensures freshly provisioned servers only accept SSH keys from day one.
+
+---
+
+## Step B.5: Inside the running system: boot record, names, packages, drivers
+
+### What this step is about (and why it helps)
+Now that Ubuntu 24.04.3 is installed and running on `node01`, we inspect the live server from the inside. Every freshly provisioned GPU or compute node needs the same four checks:
+1. **Boot record & disks:** confirm how the kernel booted, how long each stage took, what UEFI boot order was saved, and how disks were partitioned.
+2. **Network & DNS:** verify IP, routes (no default gateway on purpose!), and name lookup (`bench.internal`).
+3. **Packages without Internet:** see `apt update` fail with `Network is unreachable`, then point `apt` to our `apt-cacher-ng` proxy (`192.168.50.10:3142`) and install `chrony` (NTP time sync).
+4. **Drivers & Secure Boot:** trace a physical PCIe card (`04:00.0`) to its kernel driver (`tg3`) and signature, and confirm UEFI Secure Boot is enabled. This directly prepares you for Phase 4 (NVIDIA drivers are out-of-tree modules, so Secure Boot requires signing them!) and Track D (`D.9`/`D.10`).
+
+### Config saved in this step
+- [`configs/01proxy`](configs/01proxy) -> `/etc/apt/apt.conf.d/01proxy` (routes `apt` traffic through `pxe:3142`)
+
+### How to solve it (every command explained)
+
+#### A. Console login & Boot Record (`node01`)
+
+1. **Log in on the local console (`tty1`):** on the Boot bench monitor, log in with `ubuntu` / `bench-Install-01` (from `~/bench/README.md`).
+
+2. **Check server identity, OS, kernel, and hardware model**
+   ```bash
+   hostnamectl
+   ```
+   - **What it does:** Shows hostname (`node01`), OS (`Ubuntu 24.04.3 LTS`), kernel (`6.8.0-71-generic`), hardware model (`RS-1000 G2`), and BIOS version (`1.14.1`).
+
+3. **Read the exact boot parameters passed to the kernel**
+   ```bash
+   cat /proc/cmdline
+   ```
+   - **What it does:** Prints the command line GRUB passed to Linux at boot: `BOOT_IMAGE=/boot/vmlinuz-6.8.0-71-generic root=UUID=5f1e7a0c-... ro`. Notice there is no `iso-url` or `autoinstall` anymore, proving it booted from the local disk.
+
+4. **Measure boot time per stage and find the slowest services**
+   ```bash
+   systemd-analyze
+   systemd-analyze blame | head -5
+   ```
+   - **What it does:** `systemd-analyze` splits boot time into firmware (`11.2s`) + loader (`3.9s`) + kernel (`4.1s`) + userspace (`14.6s`) = `33.8s`. `blame` lists services from slowest to fastest (`systemd-networkd-wait-online.service` took `6.4s` waiting for links).
+
+5. **Inspect UEFI boot entries saved in motherboard NVRAM**
+   ```bash
+   sudo efibootmgr
+   ```
+   - **What it does:** Lists UEFI firmware boot targets. `BootOrder: 0005,0001` puts `Boot0005* ubuntu` (`\EFI\ubuntu\shimx64.efi` on disk) first and `Boot0001* PXE Device 1` second. That is why the server boots from disk now instead of reinstalling over PXE.
+
+6. **Inspect disks and partitions**
+   ```bash
+   lsblk
+   ```
+   - **What it does:** Lists all block devices (`lsblk` = list block devices). Shows `sda` (`447.1G`) split into `sda1` (`1G`, `/boot/efi`) and `sda2` (`446.1G`, `/`), while the second 480 GB SSD (`sdb`) is untouched and empty.
+
+7. **Read kernel hardware logs and systemd boot logs**
+   ```bash
+   sudo dmesg | grep -i -E 'secure|tg3|sda'
+   journalctl -b --no-pager | tail -4
+   ```
+   - **What each command does:**
+     - `dmesg` prints kernel ring-buffer messages from boot; `grep -i -E` filters case-insensitively (`-i`) with extended regex (`-E`) for Secure Boot, the `tg3` NIC driver (`eth0` renamed to `eno8303`, link up `1000 Mbps`), and `sda` disk mount.
+     - `journalctl -b` shows logs from the current boot (`-b`), and `tail -4` shows the last 4 lines confirming `sshd` started on port `22`.
+
+#### B. Network & Name Resolution (`node01`)
+
+8. **Check interfaces, routes, and DNS resolver**
+   ```bash
+   ip -br addr
+   ip route
+   resolvectl status
+   getent hosts pxe
+   ```
+   - **What each proves:**
+     - `ip -br addr`: `eno8303` is `UP` with `192.168.50.101/24` (from DHCP); `eno8403` is `DOWN` (unplugged).
+     - `ip route`: only local routes on `192.168.50.0/24` exist, with **no `default` route** on purpose (compute nodes should not have direct Internet access).
+     - `resolvectl status`: `eno8303` learned DNS server `192.168.50.10` and search domain `bench.internal` from DHCP.
+     - `getent hosts pxe`: resolves short name `pxe` -> `192.168.50.10 pxe.bench.internal` using the search domain `bench.internal`.
+
+#### C. Installing Packages via APT Proxy (No Direct Internet)
+
+9. **Prove direct `apt update` fails without Internet**
+   ```bash
+   sudo apt update
+   ```
+   - **What happens:** Fails immediately with `connect (101: Network is unreachable)` because `node01` has no default route out to `archive.ubuntu.com`.
+
+10. **Point `apt` to the `apt-cacher-ng` proxy on `pxe:3142` and update again**
+    ```bash
+    echo 'Acquire::http::Proxy "http://192.168.50.10:3142";' | sudo tee /etc/apt/apt.conf.d/01proxy
+    sudo apt update
+    ```
+    - **What `| sudo tee` does:** Writes the proxy line into `/etc/apt/apt.conf.d/01proxy` as `root` (`sudo echo ... > /etc/...` would fail because shell redirection runs as your normal user, whereas `tee` runs under `sudo`).
+    - **Result:** `apt update` now succeeds at `2,313 kB/s` through `pxe:3142` without giving `node01` any direct Internet routing!
+
+11. **Install `chrony` (NTP time sync) and verify it**
+    ```bash
+    sudo apt install -y chrony
+    systemctl status chrony --no-pager
+    dpkg -l chrony
+    ```
+    - **What it does:** Installs `chrony` (automatically removing basic `systemd-timesyncd`), confirms `chrony.service` is `active (running)` via `systemctl status`, and verifies the exact installed package version (`ii chrony 4.5-1ubuntu4.2`) via `dpkg -l` (`ii` = desired Install, status Installed).
+    - **Why NTP matters in clusters:** Kerberos/FreeIPA, MUNGE (Slurm auth), TLS certificates, and log correlation all break if clocks drift across cluster nodes.
+
+#### D. Hardware Drivers & Secure Boot (`node01`)
+
+12. **Inspect the PCIe NIC, its kernel module, firmware, and Secure Boot state**
+    ```bash
+    lspci -nnk -s 04:00.0
+    modinfo tg3 | grep -E 'filename|description|signer|intree'
+    sudo ethtool -i eno8303
+    mokutil --sb-state
+    ```
+    - **What each command shows:**
+      - `lspci -nnk -s 04:00.0`: shows the exact PCI device at slot `04:00.0` (Broadcom NetXtreme BCM5720, vendor:device `[14e4:165f]`, `-nn` = names + numeric IDs, `-k` = kernel driver in use: `tg3`).
+      - `modinfo tg3`: shows module file (`tg3.ko.zst`), `intree: Y` (built directly into the Ubuntu kernel tree), and `signer: Build time autogenerated kernel key`.
+      - `sudo ethtool -i eno8303`: shows the NIC driver (`tg3`), firmware version (`FFV22.71.3 bc 5720-v1.39`), and PCI bus address (`0000:04:00.0`) linking the Linux interface name (`eno8303`) back to the hardware slot.
+      - `mokutil --sb-state`: prints `SecureBoot enabled`. Because `tg3` is `intree: Y` and signed by Ubuntu's kernel key, Secure Boot loads it automatically. Out-of-tree drivers (like NVIDIA GPU drivers in Phase 4) must be signed with an enrolled MOK (Machine Owner Key) or Secure Boot will block them.
+
+### Observed Key Outputs (`node01`)
+
+```text
+$ sudo efibootmgr
+BootCurrent: 0005
+BootOrder: 0005,0001
+Boot0001* PXE Device 1: Embedded NIC 1 Port 1 Partition 1
+Boot0005* ubuntu  HD(1,GPT,...)/File(\EFI\ubuntu\shimx64.efi)
+
+$ lsblk
+sda      447.1G disk
+├─sda1       1G part /boot/efi
+└─sda2   446.1G part /
+sdb      447.1G disk
+
+$ ip route
+192.168.50.0/24 dev eno8303 proto kernel scope link src 192.168.50.101 metric 100
+192.168.50.10 dev eno8303 proto dhcp scope link src 192.168.50.101 metric 100
+
+$ modinfo tg3 | grep -E 'filename|description|signer|intree'
+filename:       /lib/modules/6.8.0-71-generic/kernel/drivers/net/ethernet/broadcom/tg3.ko.zst
+description:    Broadcom Tigon3 ethernet driver
+intree:         Y
+signer:         Build time autogenerated kernel key
+
+$ mokutil --sb-state
+SecureBoot enabled
+```
+
+### Quick Takeaways
+- **No default route on compute nodes is intentional:** servers stay off the Internet and reach packages only through controlled proxies or offline mirrors (`01proxy` -> `pxe:3142`).
+- **`ethtool -i <iface>` -> `lspci -nnk -s <bus>` -> `modinfo <driver>`** is the fastest way to trace any Linux network/GPU device down to its physical PCI slot, firmware, and driver signature.
+- **`SecureBoot enabled` + `Kernel is locked down`** means every kernel module must be signed (in-tree drivers like `tg3` work out of the box; third-party drivers like NVIDIA need a signed module + MOK key enrolled).

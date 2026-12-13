@@ -1,0 +1,24 @@
+#cloud-config
+# Answers for the Ubuntu Server installer. Fetched over HTTP; the kernel command line says where (ds=nocloud-net).
+autoinstall:
+  version: 1
+  locale: en_US.UTF-8
+  keyboard:
+    layout: us
+  identity:
+    hostname: node01
+    username: ubuntu
+    # Bench-only sample SHA-512 hash (never commit real production password hashes).
+    password: "$6$bench$Yk3m0oQe7P1yVtq9w2C8sXJ4nL6uZ0aHhB5dRrT1fGgK7iUu2Ee9\
+      MmNn3Ww8SsDd4Aa6Zz1Xx5Cc7Vv0Bb2Qq."
+  ssh:
+    install-server: true
+    allow-pw: false
+    authorized-keys:
+      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPq8mVn3x0sT2cYd7Lw5RkJf9ZbU1hGe6oNa4tXyQvWm sre@pxe
+  storage:
+    layout:
+      name: direct
+  apt:
+    fallback: offline-install
+  shutdown: reboot
