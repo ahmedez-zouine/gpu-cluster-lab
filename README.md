@@ -24,7 +24,7 @@ My personal notes, configs, and command logs from working through a 150-step bar
 | **Verification & Monitoring** | CPU/RAM/disk/GPU burn-in tests, multi-GPU network checks, Prometheus, Grafana |
 | **Workloads & Operations** | Multi-node training (ViT, LoRA), PFC/ECN lossless fabric, checkpoint/requeue, preemption, Open OnDemand, JupyterHub, MLflow, hardware incident fixes |
 
-## Progress (`0 / 150` steps)
+## Progress (`0 / 150` steps · `0.0%`)
 
 Individual checkboxes for all 150 steps live in [`STEPS.md`](STEPS.md).
 
@@ -65,6 +65,8 @@ gpu-cluster-lab/
 ├── STEPS.md                   # Full 150-step checklist
 ├── phases/
 │   └── phase-00-foundations/  # Notes and configs per phase
+├── scripts/
+│   └── update_progress.py     # Syncs badge, section counts, and status tables from STEPS.md
 └── tracks/                    # Notes and incident runbooks per track
 ```
 
@@ -72,7 +74,7 @@ On every push or pull request to `main`, [`.github/workflows/ci.yml`](.github/wo
 - Ensures local course materials (`cluster-lab/`, PDFs) and private keys are never committed
 - Validates all `.yml` / `.yaml` configuration files
 - Checks syntax of all `.sh` scripts with `bash -n`
-- Publishes the current `STEPS.md` completion count in the Actions run summary
+- Auto-updates the progress badge, section counts, and status tables in `README.md` and `STEPS.md` on push to `main` via [`scripts/update_progress.py`](scripts/update_progress.py)
 
 ## Note on Course Files
 

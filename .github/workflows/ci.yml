@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   check:
     name: Repo & Config Checks
@@ -65,27 +68,33 @@ jobs:
             echo "No shell scripts to validate."
           fi
 
-      - name: Summarize lab progress
+      - name: Check progress sync on pull requests
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/update_progress.py --check
+
+  sync-progress:
+    name: Auto-Update Progress Badge & Tables
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Sync README.md and STEPS.md progress
+        run: python3 scripts/update_progress.py
+
+      - name: Commit updated progress if changed
         run: |
-          python3 - <<'EOF'
-          import os, pathlib, re
-
-          steps_file = pathlib.Path("STEPS.md")
-          if not steps_file.exists():
-              print("STEPS.md not found.")
-              raise SystemExit(1)
-
-          text = steps_file.read_text(encoding="utf-8")
-          done = len(re.findall(r"^- \[x\] ", text, flags=re.MULTILINE | re.IGNORECASE))
-          todo = len(re.findall(r"^- \[ \] ", text, flags=re.MULTILINE))
-          total = done + todo
-          pct = (done / total * 100) if total else 0.0
-
-          summary = f"### Lab Progress\n\n- Completed: **{done} / {total}** steps ({pct:.1f}%)\n"
-          print(summary)
-
-          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
-          if summary_path:
-              with open(summary_path, "a", encoding="utf-8") as fh:
-                  fh.write(summary)
-          EOF
+          if git diff --quiet README.md STEPS.md; then
+            echo "Progress badge and tables already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md STEPS.md
+          git commit -m "chore: sync lab progress [skip ci]"
+          git push
