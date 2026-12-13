@@ -132,3 +132,68 @@ $ ip neigh show dev enp1s0
 - `Destination Host Unreachable` coming from **your own IP** means ARP failed (the other host is off, unplugged, or on the wrong VLAN).
 - Keep `/etc/netplan/*.yaml` files at mode `600` (`install -m 600`).
 - Never connect a lab/bench DHCP interface to a live office or datacenter network.
+
+---
+
+## Step B.2: First power-on: a server with nothing to boot
+
+### What this step is about (and why it helps)
+A brand-new bare-metal server arrives with empty disks. When you power it on:
+1. The firmware runs **POST** (Power-On Self-Test) to check CPU, RAM, and devices.
+2. It walks down the boot order: disks first (nothing bootable), then the network card (**PXE**, Preboot Execution Environment).
+3. The network card broadcasts a **DHCP Discover** packet asking the whole bench network for an IP address and a boot file.
+
+Because we have not installed a DHCP server on `pxe` yet, nobody replies and `node01` stops with **`PXE-E16: No valid offer received`**. Learning how to prove the request is actually reaching our `pxe` box (with `tcpdump`) and checking whether a server is listening (with `ss`) separates physical/cable problems from service problems in seconds.
+
+### How to solve it (every command explained)
+
+#### 1. Power on `node01` and watch the monitor
+- On the Boot bench screen, power on `node01` and watch POST -> `Checking Media Presence` -> `Media Present` -> `Start PXE over IPv4` -> `PXE-E16: No valid offer received`.
+- **Why this matters:** `Media Present` proves the cable and switch port have a physical link. If you unplug the cable and power-cycle, the firmware stops earlier with no media detected instead of sending DHCP packets.
+
+#### 2. Capture the DHCP requests arriving on `enp1s0`
+```bash
+sudo tcpdump -ni enp1s0 -c 4 port 67 or port 68
+```
+- **What each flag means:**
+  - `sudo`: capturing raw packets from a network card requires root privileges.
+  - `-n`: show raw IP addresses and port numbers instead of trying slow DNS lookups.
+  - `-i enp1s0`: listen only on the bench network interface (`enp1s0`).
+  - `-c 4`: stop automatically after capturing 4 packets.
+  - `port 67 or port 68`: filter to DHCP traffic only (DHCP servers listen on UDP `67`, DHCP clients send from UDP `68`).
+- **Why we run it:** Proves `node01`'s packets are physically reaching `pxe` across the cable and switch. You see `0.0.0.0.68 > 255.255.255.255.67` from `node01`'s exact MAC address (`02:7b:25:d4:1c:e8`) every ~4 seconds. It sends from `0.0.0.0` (no IP yet) to `255.255.255.255` (broadcast to everyone on the subnet).
+
+#### 3. Check which UDP services are actually listening on `pxe`
+```bash
+sudo ss -ulnp
+```
+- **What each flag means:**
+  - `ss`: Socket Statistics (modern replacement for `netstat`).
+  - `-u`: show UDP sockets (DHCP and TFTP both use UDP).
+  - `-l`: show only listening sockets.
+  - `-n`: show numeric ports (`53`, `68`) instead of service names.
+  - `-p`: show the process name and PID owning each socket (needs `sudo`).
+- **Why we run it:** Confirms why nobody answered `node01`. Nothing is listening on UDP port `67` (DHCP server). We only see `systemd-resolve` on loopback port `53` (local DNS stub) and `systemd-network` on `enp2s0:68` (the DHCP client for the office uplink).
+
+### Observed Output (`pxe` bench)
+
+```text
+$ sudo tcpdump -ni enp1s0 -c 4 port 67 or port 68
+listening on enp1s0, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+02:03:15.118204 IP 0.0.0.0.68 > 255.255.255.255.67: BOOTP/DHCP, Request from 02:7b:25:d4:1c:e8, length 347
+02:03:19.222933 IP 0.0.0.0.68 > 255.255.255.255.67: BOOTP/DHCP, Request from 02:7b:25:d4:1c:e8, length 347
+02:03:23.327662 IP 0.0.0.0.68 > 255.255.255.255.67: BOOTP/DHCP, Request from 02:7b:25:d4:1c:e8, length 347
+02:03:27.432391 IP 0.0.0.0.68 > 255.255.255.255.67: BOOTP/DHCP, Request from 02:7b:25:d4:1c:e8, length 347
+4 packets captured
+
+$ sudo ss -ulnp
+State  Recv-Q Send-Q Local Address:Port    Peer Address:Port Process
+UNCONN 0      0      127.0.0.54:53         0.0.0.0:*         users:(("systemd-resolve",pid=612,fd=16))
+UNCONN 0      0      127.0.0.53%lo:53      0.0.0.0:*         users:(("systemd-resolve",pid=612,fd=14))
+UNCONN 0      0      172.16.8.57%enp2s0:68 0.0.0.0:*         users:(("systemd-network",pid=588,fd=22))
+```
+
+### Quick Takeaways
+- **`PXE-E16: No valid offer received`** means the cable and NIC work (`Media Present`), the server sent DHCP Discover packets, and no DHCP server answered.
+- **`tcpdump` proves the wire works** (packets are arriving from MAC `02:7b:25:d4:1c:e8`); **`ss -ulnp` proves the service is missing** (nothing bound to UDP `:67`).
+- Notice `systemd-resolve` is bound to `127.0.0.53:53` and `127.0.0.54:53`, NOT `192.168.50.10:53`, so `dnsmasq` will be able to bind cleanly to `enp1s0` (`192.168.50.10`) in Step B.3 without a port conflict.
