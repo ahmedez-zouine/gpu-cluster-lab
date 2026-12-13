@@ -1,0 +1,122 @@
+[project]
+site_name = "GPU Cluster Lab"
+site_description = "Hands-on notes, configs and verification logs from building a bare-metal GPU cluster end to end: PXE, VLANs, BMC/Redfish, MAAS, Ansible, FreeIPA, Slurm, ZFS, monitoring and day-two incident response."
+site_author = "Ahmed EZ-ZOUINE"
+site_url = "https://archsys-solvers.github.io/gpu-cluster-lab/"
+repo_name = "archsys-solvers/gpu-cluster-lab"
+repo_url = "https://github.com/archsys-solvers/gpu-cluster-lab"
+copyright = "Copyright &copy; 2026 Ahmed EZ-ZOUINE &middot; Lab notes and configs only, course materials excluded"
+
+extra_css = ["stylesheets/extra.css"]
+
+nav = [
+  { "Overview" = "index.md" },
+  { "Progress" = "progress.md" },
+  { "Core Phases" = [
+      { "Phase 0 · Foundations & Design" = "phases/phase-00-foundations/index.md" },
+      { "Phase 1 · Network & BMC" = "phases/phase-01-network-bmc/index.md" },
+      { "Phase 2 · PXE / MAAS / Ubuntu" = "phases/phase-02-pxe-maas/index.md" },
+      { "Phase 3 · Ansible Baseline" = "phases/phase-03-ansible-baseline/index.md" },
+      { "Phase 4 · GPU, Slurm, Storage" = "phases/phase-04-gpu-slurm-storage/index.md" },
+      { "Phase 5 · Infrastructure Verification" = "phases/phase-05-verification/index.md" },
+      { "Phase 6 · Security & Handover" = "phases/phase-06-security-handover/index.md" },
+      { "Phase 7 · Onboarding & Access" = "phases/phase-07-onboarding-access/index.md" },
+      { "Phase 8 · Research Workloads" = "phases/phase-08-research-workloads/index.md" },
+      { "Phase 9 · Audit" = "phases/phase-09-audit/index.md" },
+    ]
+  },
+  { "Side Tracks" = [
+      { "Track M · Software Without Internet" = "tracks/track-m-offline/index.md" },
+      { "Track F · GPU Fabric & Multi-Node" = "tracks/track-f-gpu-fabric/index.md" },
+      { "Track S · One Machine, For Real" = "tracks/track-s-single-node/index.md" },
+      { "Track D · Day-Two Incidents" = "tracks/track-d-incidents/index.md" },
+    ]
+  },
+]
+
+[project.theme]
+variant = "modern"
+language = "en"
+favicon = "assets/favicon.svg"
+logo = "assets/favicon.svg"
+
+features = [
+  "announce.dismiss",
+  "content.code.annotate",
+  "content.code.copy",
+  "content.code.select",
+  "content.footnote.tooltips",
+  "content.tabs.link",
+  "content.tooltips",
+  "navigation.footer",
+  "navigation.indexes",
+  "navigation.instant",
+  "navigation.instant.prefetch",
+  "navigation.path",
+  "navigation.sections",
+  "navigation.tabs",
+  "navigation.tabs.sticky",
+  "navigation.top",
+  "navigation.tracking",
+  "search.highlight",
+  "search.suggest",
+  "toc.follow",
+]
+
+[project.theme.font]
+text = "Plus Jakarta Sans"
+code = "JetBrains Mono"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to light mode"
+
+[[project.extra.social]]
+icon = "fontawesome/brands/github"
+link = "https://github.com/archsys-solvers/gpu-cluster-lab"
+
+[project.markdown_extensions]
+abbr = {}
+admonition = {}
+attr_list = {}
+def_list = {}
+footnotes = {}
+md_in_html = {}
+tables = {}
+toc.permalink = true
+pymdownx.betterem = {}
+pymdownx.caret = {}
+pymdownx.details = {}
+pymdownx.emoji.emoji_index = "zensical.extensions.emoji.twemoji"
+pymdownx.emoji.emoji_generator = "zensical.extensions.emoji.to_svg"
+pymdownx.highlight.anchor_linenums = true
+pymdownx.highlight.line_spans = "__span"
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.inlinehilite = {}
+pymdownx.keys = {}
+pymdownx.magiclink = {}
+pymdownx.mark = {}
+pymdownx.smartsymbols = {}
+pymdownx.snippets.base_path = ["tools/docs"]
+pymdownx.snippets.auto_append = ["abbreviations.md"]
+pymdownx.snippets.check_paths = true
+pymdownx.superfences.custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]
+pymdownx.tabbed.alternate_style = true
+pymdownx.tabbed.combine_header_slug = true
+pymdownx.tasklist.custom_checkbox = true
+pymdownx.tilde = {}
+"zensical.extensions.glightbox" = {}
