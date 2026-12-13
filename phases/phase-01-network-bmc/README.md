@@ -183,3 +183,31 @@ fw01                 Eth1/48         120        BR          Ethernet3
 - **Fix cables, never bend the design:** if a server's BMC MAC shows up on the wrong switch port, move the physical cable to the right port instead of editing the switch config to match a miswired cable.
 - **`notconnec` vs `xcvrAbsen`:** `notconnec` means a transceiver is inserted (`25Gbase-SR`) but the far-end host is powered off or unplugged; `xcvrAbsen` means the switch SFP cage is empty.
 - **MAC + LLDP together** give 100% proof that `gpu01` (`J7K2QX3`, `d0:94:66:a1:10:01`) is physically patched into `Eth1/1` (`VLAN 10`).
+
+---
+
+## Step 1.4: Give the BMC an IP from the rack console
+
+### What this step is about (and why it helps)
+Out of the box, a BMC asks for an IP via DHCP, but `VLAN 10 (BMC_OOB)` intentionally has **no DHCP server** so out-of-band management addresses stay static and predictable. Before we can open the BMC web interface or talk to Redfish from the admin laptop, we connect a crash cart (monitor + keyboard) directly to `gpu01` and set its static IP in BIOS/UEFI System Setup (`F2`).
+
+### Settings Configured (`gpu01` · `RS-4200 G2` · Service Tag `J7K2QX3`)
+Path on Server Console: **`F2 (System Setup)` -> `BMC Settings` -> `Network` -> `Back` -> `Finish` -> `Yes`**
+
+| Setting | Value |
+| --- | --- |
+| Enable NIC | `Enabled` |
+| NIC Selection | `Dedicated` (`d0:94:66:a1:10:01`) |
+| Enable DHCP | `Disabled` |
+| Static IP Address | `10.10.0.11` |
+| Static Subnet Mask | `255.255.255.0` |
+| Static Gateway | `10.10.0.1` |
+
+### Fault Caught & Resolved During Verification
+- Initial check showed `BMC IP: 10.10.0.111` (extra digit typo), which caused `ping 10.10.0.11` from `sre-laptop` (`10.10.0.100/24`) to fail with `Destination Host Unreachable` and `ip neigh` showing `10.10.0.11 dev enp2s0 FAILED`.
+- Corrected the static IP in `BMC Settings -> Network` to `10.10.0.11` and saved.
+
+### Quick Takeaways
+- **Use the `Dedicated` BMC NIC:** keeps out-of-band traffic physically separated from host NICs (`NIC1`/`NIC2`) on `VLAN 10`.
+- **No DHCP on OOB VLANs is deliberate:** static IPs (`10.10.0.11`..`10.10.0.41`) guarantee you can still reach a server's BMC even if every DHCP server in the cluster is down.
+- **ARP `FAILED` on a known-good VLAN** is an immediate clue to check for an IP typo or disabled NIC on the far end.
