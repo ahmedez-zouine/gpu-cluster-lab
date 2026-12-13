@@ -2,6 +2,12 @@
 
 This phase covers the basics of how a bare-metal server talks on a network and boots with no operating system installed yet. Before building the full GPU cluster, we practice on a small isolated bench with one PXE box, one switch, and one blank server.
 
+<p align="center">
+  <img src="assets/step-b5-bench-running.jpg" alt="Boot bench running: pxe with DHCP, DNS, TFTP, HTTP, and APT proxy serving node01 running Ubuntu 24.04.3 logged in on tty1" width="820" />
+  <br />
+  <sub><em>Completed PXE bench: pxe (192.168.50.10) running DHCP, DNS, TFTP, HTTP, and APT proxy, with node01 (192.168.50.101) installed and logged in on tty1.</em></sub>
+</p>
+
 ---
 
 ## Step B.1: One cable, one network: addresses first
@@ -602,6 +608,12 @@ Almost every network failure in a cluster (`Network is unreachable`, `Destinatio
 
 ### Script saved in this step
 - [`scripts/trace.sh`](scripts/trace.sh) -> wraps any command with `tcpdump` so you see only the exact packets that command generated (`-n` skips DNS reverse lookups; `-e` adds Ethernet MAC headers when tracing ARP; `IFACE=lo` captures local loopback traffic).
+
+<p align="center">
+  <img src="assets/step-b6-packet-flow.png" alt="Packet flow from pxe to node01: five sender decisions (DNS, routing, ARP, Ethernet/IP frame, TCP handshake) and Layer 2/3/4 encapsulation" width="820" />
+  <br />
+  <sub><em>Step B.6 packet path: five sender decisions in order and Layer 2 (Ethernet) -> Layer 3 (IPv4) -> Layer 4 (ICMP/TCP/UDP) frame encapsulation.</em></sub>
+</p>
 
 ### How to solve it (every command explained)
 
