@@ -71,10 +71,14 @@ def main() -> int:
         pages[html_file.resolve()] = c
 
     broken: list[str] = []
+    escaped_html: list[str] = []
     external: set[str] = set()
     checked = 0
 
     for page, c in sorted(pages.items()):
+        raw_html = page.read_text(encoding="utf-8", errors="replace")
+        if "&lt;div class=\"g-" in raw_html or "&lt;span class=\"g-" in raw_html:
+            escaped_html.append(str(page.relative_to(SITE.resolve())))
         page_url = urljoin(BASE, page.relative_to(SITE.resolve()).as_posix())
         for tag, raw in c.links:
             if raw.startswith(("mailto:", "javascript:", "data:", "tel:")):
@@ -100,12 +104,17 @@ def main() -> int:
     print(f"External links (not fetched): {len(external)}")
     for url in sorted(external):
         print(f"  {url}")
+    if escaped_html:
+        print(f"\nEscaped custom HTML found in: {len(escaped_html)} page(s)")
+        for p in escaped_html:
+            print(f"  {p}")
+        return 1
     if broken:
         print(f"\nBroken: {len(broken)}")
         for line in broken:
             print(f"  {line}")
         return 1
-    print("No broken internal links")
+    print("No broken internal links or escaped HTML")
     return 0
 
 

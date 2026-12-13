@@ -119,78 +119,168 @@ def stub_page(key: str, sec: dict) -> str:
     return "\n".join(lines)
 
 
-def roadmap_html(sections: dict[str, dict], prefix: str) -> str:
+def roadmap_html(sections: dict[str, dict], prefix: str, interactive: bool = True) -> str:
     """One row per phase, one port per step: filled = done, hollow = to do."""
-    out = ['<div class="g-panel">']
+    out = ['<div data-roadmap-root>']
+    if interactive:
+        done_sec = sum(1 for s in sections.values() if s["total"] and s["done"] >= s["total"])
+        active_sec = sum(1 for s in sections.values() if 0 < s["done"] < s["total"])
+        out.append(
+            '  <div class="g-section-head">'
+            '<div><h2 class="g-h" id="roadmap">Roadmap</h2>'
+            '<p class="g-sub">One row per phase, one switch port per step. Hover any port to inspect it</p></div>'
+            '<div class="g-filter-bar" role="group" aria-label="Filter roadmap sections">'
+            f'<button type="button" class="g-filter-btn is-active" data-roadmap-filter="all" aria-pressed="true">All ({len(sections)})</button>'
+            '<button type="button" class="g-filter-btn" data-roadmap-filter="phase" aria-pressed="false">Phases (10)</button>'
+            '<button type="button" class="g-filter-btn" data-roadmap-filter="track" aria-pressed="false">Tracks (4)</button>'
+            f'<button type="button" class="g-filter-btn" data-roadmap-filter="done" aria-pressed="false">Done ({done_sec})</button>'
+            f'<button type="button" class="g-filter-btn" data-roadmap-filter="active" aria-pressed="false">In progress ({active_sec})</button>'
+            "</div></div>"
+        )
+    out.append('  <div class="g-panel-wrap">')
+    out.append(
+        '    <div class="g-panel-topbar">'
+        '<span class="g-port-readout" data-port-readout>sw-core01 // hover any port square to inspect its step</span>'
+        '<span class="g-panel-legend">'
+        '<span><i class="g-port on"></i>Done</span>'
+        '<span><i class="g-port"></i>To do</span>'
+        "</span></div>"
+    )
     for key in ORDER:
         sec = sections.get(key)
         if not sec:
             continue
         folder, label = SECTIONS[key]
+        group = "phase" if key.startswith("Phase") else "track"
         css, text = status(sec["done"], sec["total"])
         state = f'<small class="is-{css}">{text}</small>' if css != "todo" else ""
         ports = "".join(
             f'<i class="g-port{" on" if item["done"] else ""}" '
-            f'title="{html.escape(item["id"])} {html.escape(item["text"])}"></i>'
+            f'data-step="{html.escape(item["id"])} · {html.escape(item["text"])}" '
+            f'title="{html.escape(item["id"])} · {html.escape(item["text"])}"></i>'
             for item in sec["items"]
         )
         out.append(
-            f'  <a class="g-row" href="{prefix}{folder}/">'
+            f'    <a class="g-row" href="{prefix}{folder}/" data-group="{group}" data-state="{css}">'
             f'<span class="g-key">{html.escape(key)}</span>'
             f'<span class="g-name">{html.escape(label)}{state}</span>'
             f'<span class="g-ports">{ports}</span>'
             f'<span class="g-count">{sec["done"]}/{sec["total"]}</span>'
             f"</a>"
         )
+    out.append("  </div>")
     out.append("</div>")
-    out.append(
-        '<p class="g-legend"><i class="g-port on"></i>Step done'
-        '<i class="g-port"></i>Not done yet · hover a port to see the step</p>'
-    )
     return "\n".join(out)
 
 
-def progress_page(sections: dict[str, dict], done: int, total: int) -> str:
+def next_step_info(sections: dict[str, dict]) -> tuple[str, str, str]:
+    """Return (label, step_id, folder) for the first incomplete step."""
+    for key in ORDER:
+        for item in sections.get(key, {}).get("items", []):
+            if not item["done"]:
+                folder, _ = SECTIONS[key]
+                return f"{item['id']} · {item['text']}", item["id"], folder
+    return "All steps complete", "", ""
+
+
+def next_step(sections: dict[str, dict]) -> str:
+    return next_step_info(sections)[0]
+
+
+def render_section_block(key: str, sec: dict, next_id: str) -> list[str]:
+    folder, label = SECTIONS[key]
+    group = "phase" if key.startswith("Phase") else "track"
+    css, state_text = status(sec["done"], sec["total"])
+    sec_pct = pct(sec["done"], sec["total"])
     lines = [
+        f"### {key} · {label}",
+        "",
+        f'<div class="g-sec-block" data-sec-block data-group="{group}" data-state="{css}">',
+        '<div class="g-sec-bar-row">',
+        f'<small class="g-pill-state is-{css}">{state_text}</small>',
+        f'<div class="g-bar"><span style="width:{sec_pct:.1f}%"></span></div>',
+        f'<span class="g-sec-pct">{sec["done"]}/{sec["total"]} &middot; {sec_pct:.0f}%</span>',
+        f'<a class="g-sec-link" href="../{folder}/">Open notes &rarr;</a>',
+        "</div>",
+        '<div class="g-step-list">',
+    ]
+    for item in sec["items"]:
+        is_next = (not item["done"]) and item["id"] == next_id
+        step_cls = "g-step"
+        if item["done"]:
+            step_cls += " is-done"
+        elif is_next:
+            step_cls += " is-next"
+        mark = "&#10003;" if item["done"] else ("&rarr;" if is_next else "")
+        next_tag = '<span class="g-step-next">Next</span>' if is_next else ""
+        lines.append(
+            f'<div class="{step_cls}" data-step-item data-done="{"1" if item["done"] else "0"}">'
+            f'<span class="g-step-box" aria-hidden="true">{mark}</span>'
+            f'<span class="g-step-id">{html.escape(item["id"])}</span>'
+            f'<span class="g-step-text">{html.escape(item["text"])}{next_tag}</span>'
+            f"</div>"
+        )
+    lines.extend([
+        "</div>",
+        "</div>",
+        "",
+    ])
+    return lines
+
+
+def progress_page(sections: dict[str, dict], done: int, total: int) -> str:
+    todo = total - done
+    phase_keys = [k for k in ORDER if k.startswith("Phase") and k in sections]
+    track_keys = [k for k in ORDER if k.startswith("Track") and k in sections]
+
+    next_label, next_id, next_folder = next_step_info(sections)
+    overall_pct = pct(done, total)
+    next_link = (
+        f'<a class="g-prog-next" href="../{next_folder}/">Next: {html.escape(next_label)} &rarr;</a>'
+        if next_folder
+        else f'<span class="g-prog-next">{html.escape(next_label)}</span>'
+    )
+
+    out = [
         "---",
         "title: Progress",
         "---",
         "",
-        "# Progress",
+        "# Lab Progress",
         "",
-        f"{done} of {total} steps done ({pct(done, total):.1f}%). Next up: {next_step(sections)}.",
-        "",
-        '<div class="g-progress g-page-progress">',
-        f'  <div class="g-bar"><span style="width:{pct(done, total):.1f}%"></span></div>',
+        '<div class="g-prog-strip" data-progress-page>',
+        '<div class="g-prog-row">',
+        f'<span class="g-prog-metric"><strong>{done} / {total}</strong> steps &middot; {overall_pct:.1f}%</span>',
+        next_link,
+        "</div>",
+        f'<div class="g-bar"><span style="width:{overall_pct:.1f}%"></span></div>',
+        '<div class="g-prog-filters" role="group" aria-label="Filter by status">',
+        f'<button type="button" class="g-filter-btn is-active" data-progress-filter="all" aria-pressed="true">All ({total})</button>',
+        f'<button type="button" class="g-filter-btn" data-progress-filter="done" aria-pressed="false">Done ({done})</button>',
+        f'<button type="button" class="g-filter-btn" data-progress-filter="todo" aria-pressed="false">Left ({todo})</button>',
+        "</div>",
         "</div>",
         "",
-        roadmap_html(sections, "../"),
+        "## Core Phases",
         "",
     ]
-    for key in ORDER:
-        sec = sections.get(key)
-        if not sec:
-            continue
-        folder, label = SECTIONS[key]
-        lines += [
-            f"## {key} · {label} ({sec['done']} / {sec['total']})",
-            "",
-            f"[Open notes]({folder}/index.md)",
-            "",
-        ]
-        for item in sec["items"]:
-            mark = "x" if item["done"] else " "
-            lines.append(f"- [{mark}] **{item['id']}** {item['text']}")
-        lines.append("")
-    return "\n".join(lines)
 
+    for key in phase_keys:
+        out.extend(render_section_block(key, sections[key], next_id))
 
-def next_step(sections: dict[str, dict]) -> str:
-    for key in ORDER:
-        for item in sections.get(key, {}).get("items", []):
-            if not item["done"]:
-                return f"{item['id']} · {item['text']}"
-    return "All steps complete"
+    out.extend([
+        "## Side Tracks",
+        "",
+    ])
+
+    for key in track_keys:
+        out.extend(render_section_block(key, sections[key], next_id))
+
+    out.extend([
+        '<div class="g-empty" data-progress-empty hidden>No steps in this view. Switch back to All.</div>',
+        "",
+    ])
+    return "\n".join(out)
 
 
 def main() -> None:
