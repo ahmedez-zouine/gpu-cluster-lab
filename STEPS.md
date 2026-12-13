@@ -12,10 +12,10 @@ Full roadmap of all 10 phases and 4 tracks for tracking progress across the GPU 
 - [x] **0.1** IP and VLAN plan
 - [x] **0.2** Asset inventory
 
-## Phase 1 · Network & BMC (1 / 11)
+## Phase 1 · Network & BMC (3 / 11)
 - [x] **1.1** Rack, power and cable gpu01
-- [ ] **1.2** Configure VLANs and switch ports
-- [ ] **1.3** Verify cable against port
+- [x] **1.2** Configure VLANs and switch ports
+- [x] **1.3** Verify cable against port
 - [ ] **1.4** Give the BMC an IP from the rack console
 - [ ] **1.5** Put the admin laptop on the BMC network
 - [ ] **1.6** First BMC login, change credentials
