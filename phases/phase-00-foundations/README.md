@@ -122,6 +122,9 @@ $ ping -c 2 192.168.50.101
 From 192.168.50.10 icmp_seq=1 Destination Host Unreachable
 From 192.168.50.10 icmp_seq=2 Destination Host Unreachable
 2 packets transmitted, 0 received, +2 errors, 100% packet loss
+
+$ ip neigh show dev enp1s0
+192.168.50.101  FAILED
 ```
 
 ### Quick Takeaways
