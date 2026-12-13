@@ -266,3 +266,63 @@ curl: (60) SSL certificate problem: unable to get local issuer certificate
 - **`curl: (60)` proves the network path and HTTPS port work:** you got past DNS, routing, ARP, and TCP `443` handshake; only certificate trust failed because the BMC still uses its factory self-signed cert.
 - **Never normalize `-k` / `--insecure` in scripts:** treat `curl (60)` as a temporary state until Step `1.8` installs a CA-signed certificate with `SAN IP:10.10.0.11`.
 - **Keep Wi-Fi (`wlp3s0`) off while plugged into OOB `VLAN 10`:** avoids accidentally bridging or routing between an office/Internet network and the management plane.
+
+---
+
+## Step 1.6: First BMC login, change credentials
+
+### What this step is about (and why it helps)
+Whoever controls a server's BMC controls the entire physical machine: power cycling, BIOS/firmware flashing, virtual console screen, and mounting remote ISO boot media. Because every new server ships with a factory password printed on a physical pull-out tag, leaving it unchanged is a major security hole.
+
+In this step we:
+1. **Verify the bootstrap TLS fingerprint** before typing any credentials.
+2. **Rotate the factory `root` password** to a unique random secret stored in the vault (`vault:bmc/gpu01/root`).
+3. **Create a dedicated automation account (`svc-maas`)** with the **`Operator`** role so MAAS can power-cycle and PXE-boot servers via Redfish without getting full `Administrator` rights.
+
+### Config saved in this step
+- [`configs/bmc-accounts.yaml`](configs/bmc-accounts.yaml) (sanitized BMC host metadata, bootstrap cert fingerprint, user roles, and Vault paths; plaintext passwords are never committed to Git)
+
+### Step-by-Step Walkthrough (`https://10.10.0.11/`)
+
+#### 1. Verify the bootstrap TLS certificate warning before continuing
+- Opening `https://10.10.0.11/` shows `NET::ERR_CERT_COMMON_NAME_INVALID`:
+  - `Subject`: `CN=gpu01-bmc.oob.lab.internal`
+  - `Issuer`: `CN=lab-internal-ca`
+  - `Subject Alt Name`: `DNS:gpu01-bmc.oob.lab.internal`
+  - `SHA-256`: `A4:1C:7E:D9:52:08:B6:3F:E1:95:4A:C7:20:6D:F8:13:9B:54:E2:0A:71:CD:36:88:5F:B3:17:EA:4C:90:D5:62`
+- **Why it warned us:** We connected by IP address (`10.10.0.11`), and the certificate's Subject Alternative Name (`SAN`) only lists the DNS name (`DNS:gpu01-bmc.oob.lab.internal`), not `IP:10.10.0.11` (fixed in Step `1.8`).
+- **Why we compare the SHA-256 fingerprint first:** Checking the fingerprint against the physical server console (`System Setup -> BMC Settings -> System Summary`) confirms we are really talking to `gpu01`'s BMC and not a rogue device on VLAN 10.
+
+#### 2. Log in as `root` and replace the factory password immediately
+- Logged in with `root` + factory label password.
+- BMC forced an immediate password rotation (`USR0034: Password changed for user root. Stored at vault:bmc/gpu01/root.`).
+- **Why each BMC gets its own vault password:** If one password ever leaks, it does not compromise the other five servers. Real passwords stay in a vault (or gitignored `.env`), never inside Git repositories.
+
+#### 3. Create the least-privilege MAAS service account (`svc-maas`)
+- Navigated to **`BMC Settings -> Users -> Local Users`**.
+- Created user **`svc-maas`** with role **`Operator`** and state **`Enabled`** (secret stored at `vault:bmc/gpu01/svc-maas`).
+
+### Local BMC Users (`gpu01`)
+
+| ID | User name | Role | State | Vault Path | Why It Exists |
+| :---: | --- | --- | :---: | --- | --- |
+| `2` | `root` | `Administrator` | `Enabled` | `vault:bmc/gpu01/root` | Emergency human OOB admin, firmware updates, user & certificate management |
+| `3` | `svc-maas` | `Operator` | `Enabled` | `vault:bmc/gpu01/svc-maas` | Automated Redfish power & boot-order control for MAAS (cannot edit users or certs) |
+
+### Initial Hardware & Firmware Baseline Observed on Dashboard
+
+<p align="center">
+  <img src="assets/step-1.6-bmc-dashboard.jpg" alt="gpu01 BMC dashboard showing healthy hardware sensors, RS-4200 G2, IP 10.10.0.11, firmware 7.00.00.172 (not the approved version), and root password rotated into vault" width="820" />
+  <br />
+  <sub><em>Step 1.6 BMC dashboard: hardware health checks green, root password stored at vault:bmc/gpu01/root, and firmware 7.00.00.172 flagged for update in Step 1.7.</em></sub>
+</p>
+- **Model / Service Tag:** `RS-4200 G2` / `J7K2QX3`
+- **Health:** System, Storage, Power, Accelerators, Memory, Cooling all `Healthy`
+- **Operating System:** Not installed (blank disks)
+- **BIOS Version:** `2.4.4`
+- **BMC Firmware Version:** `7.00.00.172` (**flagged as not the approved version**, addressed in Step `1.7`)
+
+### Quick Takeaways
+- **Separate humans from automation:** never hand `root` credentials to MAAS or scripts. Use `svc-maas` (`Operator`) so automation only has the permissions it needs and BMC logs show exactly who triggered every power event.
+- **Never commit real passwords to Git:** commit only the account schema and vault paths (`configs/bmc-accounts.yaml`) so your repo stays safe to share or make public later.
+- **Learn the task, not the vendor menu name:** real BMCs (Dell iDRAC, HPE iLO, Supermicro, Lenovo XCC) place Users, Services, and Certificates under different menu layouts, but the security steps are always identical.

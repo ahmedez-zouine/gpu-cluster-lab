@@ -1,0 +1,29 @@
+# BMC account and vault reference manifest for gpu01 (Step 1.6)
+# Real passwords live only in the secrets vault, never in Git.
+bmc:
+  host: gpu01
+  model: RS-4200 G2
+  service_tag: J7K2QX3
+  ip: 10.10.0.11
+  mac: d0:94:66:a1:10:01
+  bios_version: "2.4.4"
+  initial_bmc_firmware: "7.00.00.172"
+  bootstrap_cert:
+    subject: CN=gpu01-bmc.oob.lab.internal
+    issuer: CN=lab-internal-ca
+    san: DNS:gpu01-bmc.oob.lab.internal
+    sha256: "A4:1C:7E:D9:52:08:B6:3F:E1:95:4A:C7:20:6D:F8:13:9B:54:E2:0A:71:CD:36:88:5F:B3:17:EA:4C:90:D5:62"
+
+users:
+  - id: 2
+    username: root
+    role: Administrator
+    state: Enabled
+    vault_path: vault:bmc/gpu01/root
+    purpose: Emergency out-of-band administration, firmware updates, user and TLS management
+  - id: 3
+    username: svc-maas
+    role: Operator
+    state: Enabled
+    vault_path: vault:bmc/gpu01/svc-maas
+    purpose: Least-privilege Redfish automation for MAAS (power control and PXE boot selection only)
