@@ -1,0 +1,309 @@
+/* GPU Cluster Lab - lightweight progressive enhancements
+   Works with Zensical instant navigation (document$) and standard page loads. */
+(() => {
+  "use strict";
+
+  const VLANS = {
+    "10": {
+      id: "10",
+      name: "BMC_OOB",
+      subnet: "10.10.0.0/24",
+      gateway: "10.10.0.1",
+      role: "Out-of-band BMC web console and Redfish API (HTTPS 443). No DHCP.",
+      ports: "Eth1/1, 1/4, 1/7, 1/10, 1/13, 1/16, 1/47",
+      allow: "sre-laptop & MAAS controller -> TCP 443",
+      deny: "VLAN 30 researchers -> Any (ACL enforced in Step 1.10)",
+      nodes: ["laptop", "mgmt01", "storage01", "gpu01", "gpu02", "gpu03", "gpu04"],
+    },
+    "20": {
+      id: "20",
+      name: "OS_MANAGEMENT",
+      subnet: "10.20.0.0/24",
+      gateway: "10.20.0.1",
+      role: "OS SSH, Ansible automation, FreeIPA identity, Slurm RPC, DNS (.53), NTP (.123), syslog (.60).",
+      ports: "NIC1 tagged trunk across all 6 servers (Phase 2)",
+      allow: "Ansible controller -> TCP 22; Compute -> DNS 53, NTP 123",
+      deny: "VLAN 30 direct SSH -> Any; Compute -> direct Internet",
+      nodes: ["mgmt01", "storage01", "gpu01", "gpu02", "gpu03", "gpu04"],
+    },
+    "30": {
+      id: "30",
+      name: "DATA_NETWORK",
+      subnet: "10.30.0.0/24",
+      gateway: "10.30.0.1",
+      role: "Researcher workstations, Open OnDemand, JupyterHub, serving endpoints and project access.",
+      ports: "Eth1/3, 1/6, 1/9, 1/12, 1/15, 1/18, 1/40",
+      allow: "Researchers -> portal01, JupyterHub, approved inference APIs",
+      deny: "Researchers -> VLAN 10 BMC & VLAN 20 OS SSH",
+      nodes: ["ws", "mgmt01", "storage01", "gpu01", "gpu02", "gpu03", "gpu04"],
+    },
+    "40": {
+      id: "40",
+      name: "PROVISIONING",
+      subnet: "10.40.0.0/24",
+      gateway: "10.40.0.1",
+      role: "Bare-metal PXE boot, DHCP, TFTP and Ubuntu 24.04 deployment managed exclusively by MAAS.",
+      ports: "Eth1/2, 1/5, 1/8, 1/11, 1/14, 1/17 (native VLAN on NIC1)",
+      allow: "PXE nodes -> mgmt01 MAAS (DHCP 67/68, TFTP 69, HTTP)",
+      deny: "All other VLANs -> Any (default deny)",
+      nodes: ["mgmt01", "storage01", "gpu01", "gpu02", "gpu03", "gpu04"],
+    },
+    "50": {
+      id: "50",
+      name: "STORAGE",
+      subnet: "10.50.0.0/24",
+      gateway: "10.50.0.1",
+      role: "Dedicated backend network for ZFS shared datasets, model checkpoints and NFS mounts.",
+      ports: "storage01 (.31) <-> gpu01-04 (.11-.14) & mgmt01 (.41)",
+      allow: "Compute & mgmt -> storage01 backend shares",
+      deny: "External / researcher direct storage backend access",
+      nodes: ["mgmt01", "storage01", "gpu01", "gpu02", "gpu03", "gpu04"],
+    },
+    "60": {
+      id: "60",
+      name: "GPU_FABRIC",
+      subnet: "10.60.0.0/24",
+      gateway: "10.60.0.1",
+      role: "Dedicated lossless RoCE multi-node training interconnect with MTU 9000, PFC and ECN.",
+      ports: "Dedicated fabric NICs on gpu01-gpu04 (Track F)",
+      allow: "gpu01-gpu04 East-West collective traffic (NCCL / all-reduce)",
+      deny: "Non-GPU hosts and external routing",
+      nodes: ["gpu01", "gpu02", "gpu03", "gpu04"],
+    },
+  };
+
+  function initRoadmap() {
+    const root = document.querySelector("[data-roadmap-root]");
+    if (!root || root.dataset.bound === "1") return;
+    root.dataset.bound = "1";
+
+    const rows = Array.from(root.querySelectorAll(".g-row"));
+    const filterBtns = Array.from(root.querySelectorAll("[data-roadmap-filter]"));
+    const readout = root.querySelector("[data-port-readout]");
+    const defaultReadout = readout ? readout.textContent : "";
+
+    function applyFilter(kind) {
+      filterBtns.forEach((btn) => {
+        const active = btn.dataset.roadmapFilter === kind;
+        btn.setAttribute("aria-pressed", String(active));
+        btn.classList.toggle("is-active", active);
+      });
+      rows.forEach((row) => {
+        const group = row.dataset.group || "";
+        const state = row.dataset.state || "";
+        let show = true;
+        if (kind === "phase") show = group === "phase";
+        else if (kind === "track") show = group === "track";
+        else if (kind === "done") show = state === "done";
+        else if (kind === "active") show = state === "active";
+        row.hidden = !show;
+      });
+    }
+
+    filterBtns.forEach((btn) => {
+      btn.addEventListener("click", () => applyFilter(btn.dataset.roadmapFilter || "all"));
+    });
+
+    if (readout) {
+      root.addEventListener("mouseover", (e) => {
+        const port = e.target.closest(".g-port");
+        if (!port) return;
+        const step = port.dataset.step || port.getAttribute("title") || "";
+        const isDone = port.classList.contains("on");
+        const isNext = port.classList.contains("next");
+        const status = isDone ? "Done" : isNext ? "Next" : "To do";
+        readout.textContent = `${step} · ${status}`;
+        readout.dataset.state = isDone ? "done" : isNext ? "next" : "todo";
+      });
+      root.addEventListener("mouseleave", () => {
+        readout.textContent = defaultReadout;
+        delete readout.dataset.state;
+      });
+    }
+  }
+
+  function initVlanInspector() {
+    const box = document.querySelector("[data-vlan-inspector]");
+    if (!box || box.dataset.bound === "1") return;
+    box.dataset.bound = "1";
+
+    const tabs = Array.from(box.querySelectorAll("[data-vlan-btn]"));
+    const nodes = Array.from(box.querySelectorAll("[data-node]"));
+    const elId = box.querySelector("[data-v-id]");
+    const elName = box.querySelector("[data-v-name]");
+    const elSubnet = box.querySelector("[data-v-subnet]");
+    const elGw = box.querySelector("[data-v-gw]");
+    const elRole = box.querySelector("[data-v-role]");
+    const elPorts = box.querySelector("[data-v-ports]");
+    const elAllow = box.querySelector("[data-v-allow]");
+    const elDeny = box.querySelector("[data-v-deny]");
+
+    function select(vlanId) {
+      const v = VLANS[vlanId];
+      if (!v) return;
+      tabs.forEach((btn) => {
+        const on = btn.dataset.vlanBtn === vlanId;
+        btn.setAttribute("aria-selected", String(on));
+        btn.classList.toggle("is-active", on);
+      });
+      if (elId) elId.textContent = `VLAN ${v.id}`;
+      if (elName) elName.textContent = v.name;
+      if (elSubnet) elSubnet.textContent = v.subnet;
+      if (elGw) elGw.textContent = `gw ${v.gateway}`;
+      if (elRole) elRole.textContent = v.role;
+      if (elPorts) elPorts.textContent = v.ports;
+      if (elAllow) elAllow.textContent = v.allow;
+      if (elDeny) elDeny.textContent = v.deny;
+
+      const activeSet = new Set(v.nodes);
+      nodes.forEach((el) => {
+        const hit = activeSet.has(el.dataset.node);
+        el.classList.toggle("is-lit", hit);
+        el.setAttribute("data-lit", hit ? "true" : "false");
+      });
+    }
+
+    tabs.forEach((btn, idx) => {
+      btn.addEventListener("click", () => select(btn.dataset.vlanBtn));
+      btn.addEventListener("keydown", (e) => {
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+        e.preventDefault();
+        const next = (idx + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+        tabs[next].focus();
+        select(tabs[next].dataset.vlanBtn);
+      });
+    });
+
+    select("10");
+  }
+
+  function initProgressFilter() {
+    const marker = document.querySelector("[data-progress-page]");
+    const root = marker ? marker.closest(".md-content") || document : null;
+    if (!root || marker.dataset.bound === "1") return;
+    marker.dataset.bound = "1";
+
+    const statusBtns = Array.from(root.querySelectorAll("[data-progress-filter]"));
+    const emptyEl = root.querySelector("[data-progress-empty]");
+    const blocks = Array.from(root.querySelectorAll("[data-sec-block]"));
+    const groupHeads = {
+      phase: root.querySelector("#core-phases"),
+      track: root.querySelector("#side-tracks"),
+    };
+
+    let currentStatus = "all";
+
+    function update() {
+      let visible = 0;
+      const groupVisible = { phase: 0, track: 0 };
+
+      blocks.forEach((block) => {
+        const group = block.dataset.group || "phase";
+        const steps = Array.from(block.querySelectorAll("[data-step-item]"));
+        let secVisible = 0;
+
+        steps.forEach((el) => {
+          const isDone = el.dataset.done === "1";
+          const show =
+            currentStatus === "all" ||
+            (currentStatus === "done" && isDone) ||
+            (currentStatus === "todo" && !isDone);
+          el.hidden = !show;
+          if (show) {
+            secVisible += 1;
+            visible += 1;
+            groupVisible[group] = (groupVisible[group] || 0) + 1;
+          }
+        });
+
+        const hideSec = secVisible === 0;
+        block.hidden = hideSec;
+        const heading = block.previousElementSibling;
+        if (heading && heading.tagName === "H3") {
+          heading.hidden = hideSec;
+        }
+      });
+
+      Object.keys(groupHeads).forEach((group) => {
+        const h2 = groupHeads[group];
+        if (h2) h2.hidden = (groupVisible[group] || 0) === 0;
+      });
+
+      if (emptyEl) {
+        emptyEl.hidden = visible > 0;
+      }
+    }
+
+    statusBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentStatus = btn.dataset.progressFilter || "all";
+        statusBtns.forEach((b) => {
+          const active = b === btn;
+          b.setAttribute("aria-pressed", String(active));
+          b.classList.toggle("is-active", active);
+        });
+        update();
+      });
+    });
+
+    update();
+  }
+
+  function initReadingBar() {
+    const existing = document.getElementById("gcl-reading-bar");
+    const isContentPage = /\/(phases|tracks)\//.test(window.location.pathname);
+
+    if (!isContentPage) {
+      if (existing) existing.remove();
+      return;
+    }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (existing) existing.remove();
+      return;
+    }
+
+    let bar = existing;
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "gcl-reading-bar";
+      bar.className = "g-readbar";
+      bar.setAttribute("aria-hidden", "true");
+      document.body.appendChild(bar);
+    }
+
+    let raf = 0;
+    const render = () => {
+      raf = 0;
+      const doc = document.documentElement;
+      const max = doc.scrollHeight - doc.clientHeight;
+      const ratio = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+      bar.style.transform = `scaleX(${ratio.toFixed(4)})`;
+    };
+
+    const onScroll = () => {
+      if (!raf) raf = window.requestAnimationFrame(render);
+    };
+
+    if (!window.__gclReadBarBound) {
+      window.__gclReadBarBound = true;
+      window.addEventListener("scroll", onScroll, { passive: true });
+      window.addEventListener("resize", onScroll, { passive: true });
+    }
+    render();
+  }
+
+  function boot() {
+    initRoadmap();
+    initVlanInspector();
+    initProgressFilter();
+    initReadingBar();
+  }
+
+  if (window.document$ && typeof window.document$.subscribe === "function") {
+    window.document$.subscribe(boot);
+  } else if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
+  }
+})();

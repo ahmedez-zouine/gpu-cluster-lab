@@ -33,6 +33,7 @@ docs/progress.md
 docs/phases/
 docs/tracks/
 docs/assets/cluster-room.jpg
+docs/assets/cluster-room-light.png
 __pycache__/
 
 # Local Python env for the docs site

@@ -8,6 +8,7 @@ repo_url = "https://github.com/archsys-solvers/gpu-cluster-lab"
 copyright = "Copyright &copy; 2026 Ahmed EZ-ZOUINE &middot; Lab notes and configs only, course materials excluded"
 
 extra_css = ["stylesheets/extra.css"]
+extra_javascript = ["javascripts/lab-ui.js"]
 
 nav = [
   { "Overview" = "index.md" },
@@ -49,7 +50,6 @@ features = [
   "content.tabs.link",
   "content.tooltips",
   "navigation.footer",
-  "navigation.indexes",
   "navigation.instant",
   "navigation.instant.prefetch",
   "navigation.path",
@@ -68,20 +68,9 @@ text = "Plus Jakarta Sans"
 code = "JetBrains Mono"
 
 [[project.theme.palette]]
-media = "(prefers-color-scheme: light)"
 scheme = "default"
 primary = "custom"
 accent = "custom"
-toggle.icon = "lucide/moon"
-toggle.name = "Switch to dark mode"
-
-[[project.theme.palette]]
-media = "(prefers-color-scheme: dark)"
-scheme = "slate"
-primary = "custom"
-accent = "custom"
-toggle.icon = "lucide/sun"
-toggle.name = "Switch to light mode"
 
 [[project.extra.social]]
 icon = "fontawesome/brands/github"
