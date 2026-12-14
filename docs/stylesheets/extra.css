@@ -151,6 +151,57 @@ html {
   font-size: 0.71rem;
 }
 
+/* Top Navbar Buy Me a Coffee Button */
+.g-nav-sponsor {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  margin-inline: 14px 0;
+  border-radius: 0.38rem;
+  line-height: 0;
+  text-decoration: none;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 4px 10px -3px rgba(95, 127, 255, 0.28);
+  transition: transform 150ms var(--g-ease), box-shadow 150ms var(--g-ease), filter 150ms var(--g-ease);
+}
+
+.g-nav-sponsor img {
+  display: block;
+  block-size: 1.4rem;
+  inline-size: auto;
+  border-radius: 0.38rem;
+}
+
+.g-nav-sponsor:hover {
+  transform: translateY(-1px);
+  filter: brightness(0.95);
+  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.10), 0 7px 16px -4px rgba(95, 127, 255, 0.36);
+}
+
+.g-nav-sponsor:active {
+  transform: translateY(0) scale(0.985);
+}
+
+.g-nav-sponsor:focus-visible {
+  outline: 2px solid var(--md-accent-fg-color);
+  outline-offset: 2px;
+}
+
+@media screen and (max-width: 48em) {
+  .g-nav-sponsor {
+    margin-inline: 0.25rem 0;
+  }
+
+  .g-nav-sponsor img {
+    block-size: 1.4rem;
+  }
+}
+
+@media screen and (max-width: 34em) {
+  .g-nav-sponsor {
+    display: none;
+  }
+}
+
 /* ---------- Landing Width & Container Contexts ---------- */
 .g-hero-wrap,
 [data-roadmap-root],

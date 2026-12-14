@@ -308,12 +308,48 @@
     }
   }
 
+  function initVisitorMapResize() {
+    if (window.__gclMapResizeBound) return;
+    window.__gclMapResizeBound = true;
+    window.addEventListener("message", (e) => {
+      if (e.origin !== window.location.origin) return;
+      if (!e.data || e.data.type !== "gcl-visitor-map-height") return;
+      const frame = document.querySelector(".g-visitors-frame");
+      const h = Number(e.data.height);
+      if (frame && Number.isFinite(h) && h >= 80 && h <= 800) {
+        frame.style.height = `${h + 8}px`;
+      }
+    });
+  }
+
+  function initHeaderSponsor() {
+    if (document.getElementById("gcl-nav-sponsor")) return;
+    const header = document.querySelector(".md-header__inner");
+    if (!header) return;
+    const link = document.createElement("a");
+    link.id = "gcl-nav-sponsor";
+    link.className = "g-nav-sponsor";
+    link.href = "https://www.buymeacoffee.com/ahmed.ezzouine";
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.title = "Buy me a coffee";
+    const img = document.createElement("img");
+    img.src =
+      "https://img.buymeacoffee.com/button-api/?text=Buy%20me%20a%20coffee&emoji=%F0%9F%8D%BE&slug=ahmed.ezzouine&button_colour=5F7FFF&font_colour=ffffff&font_family=Inter&outline_colour=000000&coffee_colour=FFDD00";
+    img.alt = "Buy me a coffee";
+    img.loading = "eager";
+    link.appendChild(img);
+    header.appendChild(link);
+  }
+
   function boot() {
     enforceLightPalette();
+    initHeaderSponsor();
     initRoadmap();
     initVlanInspector();
     initProgressFilter();
     initReadingBar();
+    initVisitorMapResize();
   }
 
   if (window.document$ && typeof window.document$.subscribe === "function") {

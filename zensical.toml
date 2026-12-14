@@ -75,6 +75,12 @@ accent = "custom"
 [[project.extra.social]]
 icon = "fontawesome/brands/github"
 link = "https://github.com/archsys-solvers/gpu-cluster-lab"
+name = "GitHub repository"
+
+[[project.extra.social]]
+icon = "simple/buymeacoffee"
+link = "https://buymeacoffee.com/ahmed.ezzouine"
+name = "Sponsor on Buy Me a Coffee"
 
 [project.markdown_extensions]
 abbr = {}
