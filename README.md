@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/archsys-solvers/gpu-cluster-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/archsys-solvers/gpu-cluster-lab/actions/workflows/ci.yml)
 [![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-0369a1)](https://archsys-solvers.github.io/gpu-cluster-lab/)
-![Progress](https://img.shields.io/badge/progress-19%2F150%20steps-0969da)
+![Progress](https://img.shields.io/badge/progress-20%2F150%20steps-0969da)
 ![Ubuntu](https://img.shields.io/badge/OS-Ubuntu%2024.04-E95420)
 ![Focus](https://img.shields.io/badge/focus-Slurm%20%7C%20Ansible%20%7C%20ZFS%20%7C%20GPU-2da44e)
 [![Sponsor](https://img.shields.io/badge/Sponsor-Buy%20Me%20a%20Coffee-FFDD00?logo=buymeacoffee&logoColor=000000)](https://buymeacoffee.com/ahmed.ezzouine)
@@ -26,7 +26,7 @@ My personal notes, configs, and command logs from working through a 150-step bar
 | **Verification & Monitoring** | CPU/RAM/disk/GPU burn-in tests, multi-GPU network checks, Prometheus, Grafana |
 | **Workloads & Operations** | Multi-node training (ViT, LoRA), PFC/ECN lossless fabric, checkpoint/requeue, preemption, Open OnDemand, JupyterHub, MLflow, hardware incident fixes |
 
-## Progress (`19 / 150` steps · `12.7%`)
+## Progress (`20 / 150` steps · `13.3%`)
 
 Individual checkboxes for all 150 steps live in [`STEPS.md`](STEPS.md).
 
@@ -49,7 +49,7 @@ Individual checkboxes for all 150 steps live in [`STEPS.md`](STEPS.md).
 
 | Track | Focus | Steps | Status |
 | --- | --- | :---: | --- |
-| **Track M** | Software without Internet (offline apt repo, Python wheelhouse, air-gap mirror) | `0 / 8` | Not started |
+| **Track M** | Software without Internet (offline apt repo, Python wheelhouse, air-gap mirror) | `1 / 8` | In progress |
 | **Track F** | GPU fabric and multi-node training (VLAN 60, jumbo frames, PFC/ECN, 16-GPU Slurm, preemption, MLflow) | `0 / 10` | Not started |
 | **Track S** | One machine, for real (single-node Ansible, signed GPU drivers, Docker, Compose monitoring) | `0 / 11` | Not started |
 | **Track D** | Day two: incidents, worked through (GPU off bus, ECC RAM, worn NVMe, MUNGE key, Secure Boot, BMC cert) | `0 / 13` | Not started |
