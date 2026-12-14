@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/archsys-solvers/gpu-cluster-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/archsys-solvers/gpu-cluster-lab/actions/workflows/ci.yml)
 [![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-0369a1)](https://archsys-solvers.github.io/gpu-cluster-lab/)
-![Progress](https://img.shields.io/badge/progress-17%2F150%20steps-0969da)
+![Progress](https://img.shields.io/badge/progress-19%2F150%20steps-0969da)
 ![Ubuntu](https://img.shields.io/badge/OS-Ubuntu%2024.04-E95420)
 ![Focus](https://img.shields.io/badge/focus-Slurm%20%7C%20Ansible%20%7C%20ZFS%20%7C%20GPU-2da44e)
 [![Sponsor](https://img.shields.io/badge/Sponsor-Buy%20Me%20a%20Coffee-FFDD00?logo=buymeacoffee&logoColor=000000)](https://buymeacoffee.com/ahmed.ezzouine)
@@ -26,7 +26,7 @@ My personal notes, configs, and command logs from working through a 150-step bar
 | **Verification & Monitoring** | CPU/RAM/disk/GPU burn-in tests, multi-GPU network checks, Prometheus, Grafana |
 | **Workloads & Operations** | Multi-node training (ViT, LoRA), PFC/ECN lossless fabric, checkpoint/requeue, preemption, Open OnDemand, JupyterHub, MLflow, hardware incident fixes |
 
-## Progress (`17 / 150` steps · `11.3%`)
+## Progress (`19 / 150` steps · `12.7%`)
 
 Individual checkboxes for all 150 steps live in [`STEPS.md`](STEPS.md).
 
@@ -35,7 +35,7 @@ Individual checkboxes for all 150 steps live in [`STEPS.md`](STEPS.md).
 | Phase | Focus | Steps | Status |
 | --- | --- | :---: | --- |
 | **Phase 0** | Foundations & design (PXE bench, IP/VLAN plan, asset inventory) | `8 / 8` | Done |
-| **Phase 1** | Network & BMC (switch VLANs, Redfish, TLS certs, ACLs) | `9 / 11` | In progress |
+| **Phase 1** | Network & BMC (switch VLANs, Redfish, TLS certs, ACLs) | `11 / 11` | Done |
 | **Phase 2** | PXE / MAAS / Ubuntu (mgmt01 bootstrap, enlistment, deploy, DNS, service VMs) | `0 / 13` | Not started |
 | **Phase 3** | Ansible baseline (GitOps, hardening, FreeIPA, Prometheus & Grafana) | `0 / 14` | Not started |
 | **Phase 4** | GPU, Slurm, storage (drivers, containers, Slurm, ZFS & local scratch) | `0 / 11` | Not started |

@@ -1,0 +1,51 @@
+gate: Gate 1
+name: Network / BMC acceptance
+phase: Phase 1 - Network & BMC
+status: passed
+score: 6/6
+signed_at_utc: "2026-11-10T03:53:00Z"
+sign_off_roles:
+  - Network Engineer
+  - Security Officer
+production_ready: false
+note: "Gate 1 passed. Conditions met to move on to OS installation; servers are not production yet."
+
+servers_covered:
+  - gpu01
+  - gpu02
+  - gpu03
+  - gpu04
+  - storage01
+  - mgmt01
+
+criteria:
+  - id: 1
+    check: "Serial, MAC, rack position and switch port confirmed"
+    status: pass
+    owning_steps: ["1.1", "1.2", "1.3", "1.9"]
+    evidence: "All 6 servers racked per assets.csv; switch MAC table and LLDP match Eth1/1..Eth1/18."
+  - id: 2
+    check: "BMC has its own credentials, trusted HTTPS/TLS and approved firmware"
+    status: pass
+    owning_steps: ["1.6", "1.7", "1.8", "1.9"]
+    evidence: "Unique root + svc-maas (Operator) in Vault, lab-internal-ca certs with DNS + IP SANs, firmware 7.10.50.00 on all 6 BMCs."
+  - id: 3
+    check: "BMC reachable only from the approved management network"
+    status: pass
+    owning_steps: ["1.5", "1.10"]
+    evidence: "Admin laptop (VLAN 10) reaches Redfish 443; ws-research01 (VLAN 30) blocked by RESEARCH_IN ACL (Packet filtered / curl timeout, match=15)."
+  - id: 4
+    check: "PXE VLAN has one valid DHCP source and no conflict"
+    status: pass
+    owning_steps: ["1.10"]
+    evidence: "ip dhcp snooping enabled on VLAN 40 with only Eth1/17 (mgmt01-pxe) trusted."
+  - id: 5
+    check: "DNS, NTP, routes and ACLs checked"
+    status: pass
+    owning_steps: ["1.2", "1.7", "1.9", "1.10"]
+    evidence: "All BMCs point to NTP 10.20.0.123, DNS 10.20.0.53, syslog 10.20.0.60; RESEARCH_IN ACL active and saved to startup-config."
+  - id: 6
+    check: "Rescue console access works when the OS or network fails"
+    status: pass
+    owning_steps: ["1.7"]
+    evidence: "BMC Virtual Console opened live over VLAN 10 showing POST hardware inventory and firmware 7.10.50.00."

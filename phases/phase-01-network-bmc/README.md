@@ -499,3 +499,129 @@ summary: 5 ok, 0 failed
 - **Canary first, automate second:** proving every setting by hand on `gpu01` catches subtle issues (like missing IP SANs) once instead of failing across the entire rack.
 - **Pin factory keys instead of blind `-k`:** `--insecure --pinnedpubkey` keeps bootstrap connections cryptographically verified until the internal CA cert is installed.
 - **Keep secrets out of scripts and Git:** `bmc-baseline.sh` pulls tokens, public key pins, passwords, and CA signatures straight from Vault and reads hardware mapping from `assets.csv`.
+
+---
+
+## Step 1.10: ACLs between VLANs and a negative test
+
+### What this step is about (and why it helps)
+Putting hosts into separate VLANs isolates Layer 2 broadcast traffic, not Layer 3 routing. Because `sw-core01` is a Layer 3 switch with SVIs for every VLAN, it routes freely between `VLAN 30 (DATA_NETWORK)` and `VLAN 10 (BMC_OOB)` by default. Before adding any ACL, a researcher workstation (`ws-research01`, `10.30.0.50`) could open `gpu01`'s BMC web console over HTTPS (`HTTP/1.1 200 OK`).
+
+In this step we:
+1. **Prove the exposure first** from `ws-research01` before touching the switch.
+2. **Apply ingress ACL `RESEARCH_IN` on `interface Vlan30`** to block researcher access to `10.10.0.0/24` (all BMCs) and direct SSH (`TCP 22`) to `10.20.0.0/24` (OS management), with per-entry hit counters enabled.
+3. **Enable DHCP snooping on `VLAN 40 (PROVISIONING)`** and mark only `Eth1/17` (`mgmt01-pxe`) as trusted so no rogue host can serve DHCP replies during PXE boot.
+4. **Save the config to `startup-config`** and run negative tests from `ws-research01` plus `show access-lists` to prove the forbidden path is blocked and counted.
+
+### Config saved in this step
+- [`configs/sw-core01-acls.cfg`](configs/sw-core01-acls.cfg) (NX-OS-style ACL `RESEARCH_IN`, `Vlan30` ingress attachment, VLAN 40 DHCP snooping with trusted port `Eth1/17`, and `copy running-config startup-config`)
+
+### Switch Commands Explained (`sw-core01`)
+
+| Command | What It Does | Why We Run It |
+| --- | --- | --- |
+| `ip access-list RESEARCH_IN` + `statistics per-entry` | Creates named IPv4 ACL `RESEARCH_IN` and turns on per-rule packet match counters. | Lets `show access-lists` prove blocked traffic actually hit rule `10` or `20` instead of failing for an unrelated reason. |
+| `deny ip 10.30.0.0/24 10.10.0.0/24` | Drops all IP traffic from `VLAN 30` (researchers) to `VLAN 10` (`BMC_OOB`). | Enforces `firewall-matrix.csv`: researchers must never reach BMC HTTPS, Redfish, or ping. |
+| `deny tcp 10.30.0.0/24 10.20.0.0/24 eq 22` | Drops direct SSH (`TCP 22`) from `VLAN 30` to `VLAN 20` (`OS_MANAGEMENT`). | Prevents researchers from bypassing login/bastion rules to SSH straight into cluster nodes. |
+| `permit ip any any` | Allows all remaining legitimate traffic (such as application/data traffic) at the bottom of the ACL. | ACLs are evaluated top to bottom and end with an implicit deny; placing `permit ip any any` last keeps normal traffic working, while placing it first would silently disable every `deny` rule below it. |
+| `interface Vlan30` -> `ip access-group RESEARCH_IN in` | Attaches `RESEARCH_IN` inbound on the `VLAN 30` SVI. | Filters forbidden packets as soon as they enter the Layer 3 router from the researcher subnet. |
+| `feature dhcp` + `ip dhcp snooping` + `ip dhcp snooping vlan 40` | Turns on Layer 2 DHCP snooping across the PXE provisioning VLAN. | Blocks DHCP server replies (`DHCPOFFER` / `DHCPACK`) on every untrusted port in `VLAN 40`. |
+| `interface Ethernet1/17` -> `ip dhcp snooping trust` | Marks `mgmt01-pxe` (`Eth1/17`) as the only trusted DHCP server port on `VLAN 40`. | Guarantees only MAAS on `mgmt01` can hand out PXE leases when servers boot in Phase 2. |
+| `copy running-config startup-config` | Writes the active switch config to non-volatile storage. | Prevents a power outage or switch reload from wiping the ACL and reopening the BMC network. |
+
+### Before vs. After Negative Test (`ws-research01` -> `gpu01` BMC `10.10.0.11`)
+
+| Test (from `mei@ws-research01`, `10.30.0.50`) | Before ACL | After `RESEARCH_IN` on `Vlan30 in` | Expected |
+| --- | --- | --- | --- |
+| `curl --connect-timeout 5 --cacert /etc/pki/bmc-ca.pem -I https://10.10.0.11` | `HTTP/1.1 200 OK` (BMC reachable) | `curl: (28) Failed to connect to 10.10.0.11 port 443 after 5002 ms: Timeout was reached` | Blocked (PASS) |
+| `ping -c 3 10.10.0.11` | Reachable | `From 10.30.0.1 icmp_seq=1..3 Packet filtered` (`100% packet loss`) | Filtered by gateway `10.30.0.1` (PASS) |
+| `sw-core01`: `show access-lists` | Not configured | `10 deny ip 10.30.0.0/24 10.10.0.0/24 [match=15]` | Hit counter increments (PASS) |
+| `sre-laptop` (`10.10.0.100`, `VLAN 10`) -> BMC `443` | Reachable | Still reachable (same VLAN, unaffected by `Vlan30 in`) | Allowed (PASS) |
+
+### Observed Verification Outputs
+
+#### 1. Switch MAC Table Baseline (`sw-core01`)
+```text
+sw-core01# show mac address-table
+   VLAN     MAC Address      Type      age     Secure NTFY Ports
+---------+-----------------+--------+---------+------+----+------------------
+* 10       d094.66a1.1001    dynamic   0          F    F  Eth1/1
+* 10       d094.66a1.1002    dynamic   0          F    F  Eth1/4
+* 10       d094.66a1.1003    dynamic   0          F    F  Eth1/7
+* 10       d094.66a1.1004    dynamic   0          F    F  Eth1/10
+* 10       d094.66a1.1005    dynamic   0          F    F  Eth1/13
+* 10       d094.66a1.1006    dynamic   0          F    F  Eth1/16
+* 10       3ce9.f721.6b0e    dynamic   0          F    F  Eth1/47
+* 30       b8ce.f65d.0110    dynamic   0          F    F  Eth1/3
+* 30       00e0.4c68.1a77    dynamic   0          F    F  Eth1/40
+* 40       b496.91c2.01a0    dynamic   0          F    F  Eth1/2
+```
+
+#### 2. Researcher Exposure Before ACL vs. Blocked After ACL (`ws-research01`)
+```text
+# Before ACL: researcher workstation reached gpu01 BMC over HTTPS
+mei@ws-research01:~$ curl --connect-timeout 5 --cacert /etc/pki/bmc-ca.pem -I https://10.10.0.11
+HTTP/1.1 200 OK
+Strict-Transport-Security: max-age=63072000
+X-Frame-Options: SAMEORIGIN
+X-Content-Type-Options: nosniff
+OData-Version: 4.0
+
+# After ACL RESEARCH_IN applied to Vlan30 in:
+mei@ws-research01:~$ ping -c 3 10.10.0.11
+PING 10.10.0.11 (10.10.0.11) 56(84) bytes of data.
+From 10.30.0.1 icmp_seq=1 Packet filtered
+From 10.30.0.1 icmp_seq=2 Packet filtered
+From 10.30.0.1 icmp_seq=3 Packet filtered
+--- 10.10.0.11 ping statistics ---
+3 packets transmitted, 0 received, +3 errors, 100% packet loss, time 2045ms
+
+mei@ws-research01:~$ curl --connect-timeout 5 --cacert /etc/pki/bmc-ca.pem -I https://10.10.0.11
+curl: (28) Failed to connect to 10.10.0.11 port 443 after 5002 ms: Timeout was reached
+```
+
+#### 3. ACL Hit Counter Confirmation (`sw-core01`)
+```text
+sw-core01# show access-lists
+IP access list RESEARCH_IN
+        statistics per-entry
+        10 deny ip 10.30.0.0/24 10.10.0.0/24 [match=15]
+        20 deny tcp 10.30.0.0/24 10.20.0.0/24 eq 22 [match=0]
+        30 permit ip any any [match=0]
+```
+
+### Quick Takeaways
+- **VLANs without ACLs do not enforce security on an L3 switch:** always verify isolation with a negative test from the untrusted subnet itself (`ws-research01`), not just by reading the config.
+- **ACL order is critical:** rules match top-down, so a stray `permit ip any any` placed at sequence `5` silently shadows every `deny` rule below it; `statistics per-entry` catches shadowed rules right away (`match=0` on the deny line).
+- **Save switch state and lock down PXE DHCP early:** `copy running-config startup-config` persists the policy across reboots, and `ip dhcp snooping` on `VLAN 40` ensures only `mgmt01` (`Eth1/17`) can serve PXE boot leases in Phase 2.
+
+---
+
+## Gate 1: Network / BMC acceptance
+
+### What this gate is about (and why it helps)
+A gate is a hard checkpoint before moving into OS installation. Rather than ticking boxes on paper, every condition is evaluated directly against the live state of `sw-core01`, the six BMCs, and the negative tests. Only when all six criteria pass do Network and Security sign off to proceed to Phase 2.
+
+### Acceptance record saved in this step
+- [`configs/gate-1-acceptance.yaml`](configs/gate-1-acceptance.yaml) (structured sign-off record mapping all six criteria to owning steps and verified evidence)
+
+### Gate 1 Acceptance Checklist (`6 / 6` Passed)
+
+| # | Criterion | Status | Owning Steps | Verified Live Evidence |
+| :---: | --- | :---: | --- | --- |
+| `1` | Serial, MAC, rack position and switch port confirmed | PASS | `1.1`, `1.2`, `1.3`, `1.9` | All 6 servers racked per `assets.csv`; `show mac address-table` and `show lldp neighbors` match `Eth1/1` through `Eth1/18`. |
+| `2` | BMC has its own credentials, trusted HTTPS/TLS and approved firmware | PASS | `1.6`, `1.7`, `1.8`, `1.9` | Unique `root` + `svc-maas` (`Operator`) in Vault, `lab-internal-ca` certs with `DNS + IP` SANs, approved firmware `7.10.50.00` across all 6 nodes. |
+| `3` | BMC reachable only from the approved management network | PASS | `1.5`, `1.10` | `sre-laptop` (`VLAN 10`) passes Redfish over HTTPS `443`; `ws-research01` (`VLAN 30`) blocked by `RESEARCH_IN` (`Packet filtered` + `curl (28)`, `[match=15]`). |
+| `4` | PXE VLAN has one valid DHCP source and no conflict | PASS | `1.10` | `ip dhcp snooping vlan 40` active on `sw-core01`, with only `Eth1/17` (`mgmt01-pxe`) marked `ip dhcp snooping trust`. |
+| `5` | DNS, NTP, routes and ACLs checked | PASS | `1.2`, `1.7`, `1.9`, `1.10` | Every BMC set to NTP `10.20.0.123`, DNS `10.20.0.53`, syslog `10.20.0.60`; switch ACLs and snooping saved via `copy running-config startup-config`. |
+| `6` | Rescue console access works when the OS or network fails | PASS | `1.7` | Virtual Console opened over `VLAN 10` displaying live POST inventory (`2x32-core`, `512 GB DDR5`, `4x48 GB GPU`, `BMC firmware 7.10.50.00`). |
+
+### Sign-Off Result
+```text
+Gate 1 passed. Signed by the Network Engineer and the Security Officer at 2026-11-10 03:53 UTC.
+The servers are still not production.
+```
+
+### Quick Takeaways
+- **Gates test live state, not memory:** if a check fails, fix it in the owning step and re-verify rather than bypassing the gate.
+- **Passing Gate 1 unlocks OS provisioning, not production access:** the hardware and out-of-band management plane are ready for Phase 2 (MAAS/PXE/Ubuntu), while full cluster handover still requires Phases 2 through 6.
