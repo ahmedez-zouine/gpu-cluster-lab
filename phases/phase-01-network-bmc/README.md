@@ -594,3 +594,34 @@ IP access list RESEARCH_IN
 - **VLANs without ACLs do not enforce security on an L3 switch:** always verify isolation with a negative test from the untrusted subnet itself (`ws-research01`), not just by reading the config.
 - **ACL order is critical:** rules match top-down, so a stray `permit ip any any` placed at sequence `5` silently shadows every `deny` rule below it; `statistics per-entry` catches shadowed rules right away (`match=0` on the deny line).
 - **Save switch state and lock down PXE DHCP early:** `copy running-config startup-config` persists the policy across reboots, and `ip dhcp snooping` on `VLAN 40` ensures only `mgmt01` (`Eth1/17`) can serve PXE boot leases in Phase 2.
+
+---
+
+## Gate 1: Network / BMC acceptance
+
+### What this gate is about (and why it helps)
+A gate is a hard checkpoint before moving into OS installation. Rather than ticking boxes on paper, every condition is evaluated directly against the live state of `sw-core01`, the six BMCs, and the negative tests. Only when all six criteria pass do Network and Security sign off to proceed to Phase 2.
+
+### Acceptance record saved in this step
+- [`configs/gate-1-acceptance.yaml`](configs/gate-1-acceptance.yaml) (structured sign-off record mapping all six criteria to owning steps and verified evidence)
+
+### Gate 1 Acceptance Checklist (`6 / 6` Passed)
+
+| # | Criterion | Status | Owning Steps | Verified Live Evidence |
+| :---: | --- | :---: | --- | --- |
+| `1` | Serial, MAC, rack position and switch port confirmed | PASS | `1.1`, `1.2`, `1.3`, `1.9` | All 6 servers racked per `assets.csv`; `show mac address-table` and `show lldp neighbors` match `Eth1/1` through `Eth1/18`. |
+| `2` | BMC has its own credentials, trusted HTTPS/TLS and approved firmware | PASS | `1.6`, `1.7`, `1.8`, `1.9` | Unique `root` + `svc-maas` (`Operator`) in Vault, `lab-internal-ca` certs with `DNS + IP` SANs, approved firmware `7.10.50.00` across all 6 nodes. |
+| `3` | BMC reachable only from the approved management network | PASS | `1.5`, `1.10` | `sre-laptop` (`VLAN 10`) passes Redfish over HTTPS `443`; `ws-research01` (`VLAN 30`) blocked by `RESEARCH_IN` (`Packet filtered` + `curl (28)`, `[match=15]`). |
+| `4` | PXE VLAN has one valid DHCP source and no conflict | PASS | `1.10` | `ip dhcp snooping vlan 40` active on `sw-core01`, with only `Eth1/17` (`mgmt01-pxe`) marked `ip dhcp snooping trust`. |
+| `5` | DNS, NTP, routes and ACLs checked | PASS | `1.2`, `1.7`, `1.9`, `1.10` | Every BMC set to NTP `10.20.0.123`, DNS `10.20.0.53`, syslog `10.20.0.60`; switch ACLs and snooping saved via `copy running-config startup-config`. |
+| `6` | Rescue console access works when the OS or network fails | PASS | `1.7` | Virtual Console opened over `VLAN 10` displaying live POST inventory (`2x32-core`, `512 GB DDR5`, `4x48 GB GPU`, `BMC firmware 7.10.50.00`). |
+
+### Sign-Off Result
+```text
+Gate 1 passed. Signed by the Network Engineer and the Security Officer at 2026-11-10 03:53 UTC.
+The servers are still not production.
+```
+
+### Quick Takeaways
+- **Gates test live state, not memory:** if a check fails, fix it in the owning step and re-verify rather than bypassing the gate.
+- **Passing Gate 1 unlocks OS provisioning, not production access:** the hardware and out-of-band management plane are ready for Phase 2 (MAAS/PXE/Ubuntu), while full cluster handover still requires Phases 2 through 6.
