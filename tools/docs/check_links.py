@@ -17,19 +17,20 @@ from html.parser import HTMLParser
 from urllib.parse import unquote, urldefrag, urljoin, urlparse
 
 SITE = pathlib.Path(__file__).resolve().parents[2] / "site"
-BASE = "http://site.local/"
 
 
 def site_prefix() -> str:
-    """Path part of site_url ("/gpu-cluster-lab/"), used by absolute links like in 404.html."""
+    """Path part of site_url ("/gpu-cluster-lab/"), used by GitHub Pages project hosting."""
     toml = SITE.parent / "zensical.toml"
     for line in toml.read_text(encoding="utf-8").splitlines():
         if line.startswith("site_url"):
-            return urlparse(line.split("=", 1)[1].strip().strip('"')).path or "/"
+            path = urlparse(line.split("=", 1)[1].strip().strip('"')).path or "/"
+            return path if path.endswith("/") else f"{path}/"
     return "/"
 
 
 PREFIX = site_prefix()
+BASE = f"http://site.local{PREFIX}"
 
 
 class Collector(HTMLParser):
@@ -90,8 +91,14 @@ def main() -> int:
                 continue
             checked += 1
             no_frag, frag = urldefrag(absolute)
-            target = target_file(urlparse(no_frag).path).resolve()
+            resolved_path = urlparse(no_frag).path
             where = page.relative_to(SITE.resolve())
+            if PREFIX != "/" and not resolved_path.startswith(PREFIX):
+                broken.append(
+                    f"{where}: <{tag}> {raw} -> resolved to {resolved_path} (escaped site base {PREFIX})"
+                )
+                continue
+            target = target_file(resolved_path).resolve()
             if not target.exists():
                 broken.append(f"{where}: <{tag}> {raw} -> missing {target.relative_to(SITE.resolve()) if SITE.resolve() in target.parents else target}")
                 continue

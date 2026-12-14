@@ -218,8 +218,13 @@ def roadmap_html(sections: dict[str, dict], prefix: str, next_id: str = "", inte
 
 
 def next_step_info(sections: dict[str, dict]) -> tuple[str, str, str, str]:
-    """Return (label, step_id, folder, section_key) for the first incomplete step."""
-    for key in ORDER:
+    """Return (label, step_id, folder, section_key) for the active or next incomplete step."""
+    # Prefer a section currently in progress (0 < done < total), then follow STEPS.md order.
+    in_progress = [
+        k for k in sections if 0 < sections[k].get("done", 0) < sections[k].get("total", 0)
+    ]
+    search_order = in_progress + [k for k in sections if k not in in_progress]
+    for key in search_order:
         for item in sections.get(key, {}).get("items", []):
             if not item["done"]:
                 folder, _ = SECTIONS[key]
@@ -244,7 +249,7 @@ def render_section_block(key: str, sec: dict, next_id: str) -> list[str]:
         f'<small class="g-pill-state is-{css}">{state_text}</small>',
         f'<div class="g-bar"><span style="width:{sec_pct:.1f}%"></span></div>',
         f'<span class="g-sec-pct">{sec["done"]}/{sec["total"]} &middot; {sec_pct:.0f}%</span>',
-        f'<a class="g-sec-link" href="../{folder}/">Open notes &rarr;</a>',
+        f'<a class="g-sec-link" href="{folder}/">Open notes &rarr;</a>',
         "</div>",
         '<div class="g-step-list">',
     ]
@@ -280,7 +285,7 @@ def progress_page(sections: dict[str, dict], done: int, total: int) -> str:
     next_label, next_id, next_folder, _ = next_step_info(sections)
     overall_pct = pct(done, total)
     next_link = (
-        f'<a class="g-prog-next" href="../{next_folder}/">Next: {html.escape(next_label)} &rarr;</a>'
+        f'<a class="g-prog-next" href="{next_folder}/">Next: {html.escape(next_label)} &rarr;</a>'
         if next_folder
         else f'<span class="g-prog-next">{html.escape(next_label)}</span>'
     )
