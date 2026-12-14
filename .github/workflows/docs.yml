@@ -1,0 +1,87 @@
+name: Docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "STEPS.md"
+      - "phases/**"
+      - "tracks/**"
+      - "assets/**"
+      - "docs/**"
+      - "tools/docs/**"
+      - "zensical.toml"
+      - "requirements-docs.txt"
+      - ".github/workflows/docs.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "phases/**"
+      - "tracks/**"
+      - "docs/**"
+      - "tools/docs/**"
+      - "zensical.toml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build site
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-docs.txt
+
+      - name: Install Zensical
+        run: python -m pip install -r requirements-docs.txt
+
+      - name: Sync lab notes into docs/
+        run: python tools/docs/sync_content.py
+
+      - name: Make sure no secrets were copied
+        run: |
+          if find docs -name '.env' -o -name '*.pem' -o -name '*.key' | grep -q .; then
+            echo "Secret-looking file found under docs/"
+            exit 1
+          fi
+
+      - name: Build site
+        run: zensical build
+
+      - name: Check internal links and images
+        run: python tools/docs/check_links.py
+
+      - name: Upload Pages artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

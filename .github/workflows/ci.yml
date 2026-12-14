@@ -20,7 +20,7 @@ jobs:
 
       - name: Verify ignored course files and secrets are not tracked
         run: |
-          blocked=$(git ls-files | grep -E '^(cluster-lab/|.*\.pdf$|.*\.pem$|.*\.key$|.*id_rsa|.*id_ed25519)' || true)
+          blocked=$(git ls-files | grep -E '^(cluster-lab/|.*\.pdf$|.*\.pem$|.*\.key$|.*id_rsa|.*id_ed25519|(.*/)?\.env(\..+)?$)' || true)
           if [ -n "$blocked" ]; then
             echo "Error: tracked files match restricted patterns:"
             echo "$blocked"
