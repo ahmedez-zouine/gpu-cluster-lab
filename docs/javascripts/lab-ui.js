@@ -329,17 +329,16 @@
     const link = document.createElement("a");
     link.id = "gcl-nav-sponsor";
     link.className = "g-nav-sponsor";
-    link.href = "https://buymeacoffee.com/ahmed.ezzouine";
+    link.href = "https://www.buymeacoffee.com/ahmed.ezzouine";
     link.target = "_blank";
     link.rel = "noopener";
-    link.setAttribute("aria-label", "Sponsor on Buy Me a Coffee");
-    link.title = "Sponsor on Buy Me a Coffee";
-    link.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-      '<path d="M17 8h1a4 4 0 0 1 0 8h-1"/>' +
-      '<path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/>' +
-      '<path d="M6 2v2M10 2v2M14 2v2"/>' +
-      "</svg><span>Sponsor</span>";
+    link.title = "Buy me a coffee";
+    const img = document.createElement("img");
+    img.src =
+      "https://img.buymeacoffee.com/button-api/?text=Buy%20me%20a%20coffee&emoji=%F0%9F%8D%BE&slug=ahmed.ezzouine&button_colour=5F7FFF&font_colour=ffffff&font_family=Inter&outline_colour=000000&coffee_colour=FFDD00";
+    img.alt = "Buy me a coffee";
+    img.loading = "eager";
+    link.appendChild(img);
     header.appendChild(link);
   }
 

@@ -151,38 +151,34 @@ html {
   font-size: 0.71rem;
 }
 
-/* Top Navbar Sponsor Pill */
+/* Top Navbar Buy Me a Coffee Button */
 .g-nav-sponsor {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
   flex: none;
-  block-size: 1.7rem;
-  margin-inline: 0.45rem 0;
-  padding-inline: 0.72rem;
-  border-radius: 999px;
-  border: 1px solid var(--g-line);
-  background: var(--g-card);
-  color: var(--g-text-2);
-  font-size: 0.67rem;
-  font-weight: 500;
+  margin-inline: 14px 0;
+  border-radius: 0.38rem;
+  line-height: 0;
   text-decoration: none;
-  box-shadow: var(--g-shadow-sm);
-  transition: border-color 150ms var(--g-ease), background-color 150ms var(--g-ease), color 150ms var(--g-ease), transform 140ms var(--g-ease);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 4px 10px -3px rgba(95, 127, 255, 0.28);
+  transition: transform 150ms var(--g-ease), box-shadow 150ms var(--g-ease), filter 150ms var(--g-ease);
 }
 
-.g-nav-sponsor svg {
-  inline-size: 0.8rem;
-  block-size: 0.8rem;
-  color: var(--md-accent-fg-color);
-  flex: none;
+.g-nav-sponsor img {
+  display: block;
+  block-size: 1.4rem;
+  inline-size: auto;
+  border-radius: 0.38rem;
 }
 
 .g-nav-sponsor:hover {
-  border-color: rgba(3, 105, 161, 0.35);
-  background: #e0f2fe;
-  color: var(--md-accent-fg-color);
   transform: translateY(-1px);
+  filter: brightness(0.95);
+  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.10), 0 7px 16px -4px rgba(95, 127, 255, 0.36);
+}
+
+.g-nav-sponsor:active {
+  transform: translateY(0) scale(0.985);
 }
 
 .g-nav-sponsor:focus-visible {
@@ -192,11 +188,16 @@ html {
 
 @media screen and (max-width: 48em) {
   .g-nav-sponsor {
-    padding-inline: 0.45rem;
-    margin-inline: 0.25rem;
+    margin-inline: 0.25rem 0;
   }
 
-  .g-nav-sponsor span {
+  .g-nav-sponsor img {
+    block-size: 1.4rem;
+  }
+}
+
+@media screen and (max-width: 34em) {
+  .g-nav-sponsor {
     display: none;
   }
 }
