@@ -12,7 +12,7 @@ Full roadmap of all 10 phases and 4 tracks for tracking progress across the GPU 
 - [x] **0.1** IP and VLAN plan
 - [x] **0.2** Asset inventory
 
-## Phase 1 · Network & BMC (9 / 11)
+## Phase 1 · Network & BMC (10 / 11)
 - [x] **1.1** Rack, power and cable gpu01
 - [x] **1.2** Configure VLANs and switch ports
 - [x] **1.3** Verify cable against port
@@ -22,7 +22,7 @@ Full roadmap of all 10 phases and 4 tracks for tracking progress across the GPU 
 - [x] **1.7** Close unused services, NTP, logs, firmware
 - [x] **1.8** HTTPS certificate and Redfish check
 - [x] **1.9** The other five servers, as a batch
-- [ ] **1.10** ACLs between VLANs and a negative test
+- [x] **1.10** ACLs between VLANs and a negative test
 - [ ] **Gate 1** Network / BMC acceptance
 
 ## Track M · Software without Internet (0 / 8)
