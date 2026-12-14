@@ -10,7 +10,7 @@ hide:
 <div class="g-hero-copy">
 <a class="g-status-line" href="{{NEXT_FOLDER}}/"><span class="g-live"></span>Next · {{NEXT_STEP}}</a>
 <h1 class="g-title">Bare-metal GPU cluster, built end to end</h1>
-<p class="g-lead">Build notes, terminal logs, and sanitized configs across 150 steps: PXE, VLANs, BMC/Redfish, MAAS, Ansible, Slurm, ZFS, and day-two incidents.</p>
+<p class="g-lead">Build notes, terminal logs, and sanitized configs across {{STEPS_TOTAL}} steps: PXE, VLANs, BMC/Redfish, MAAS, Ansible, Slurm, ZFS, and day-two incidents.</p>
 <div class="g-actions">
 <a class="g-btn g-btn--primary" href="{{NEXT_FOLDER}}/">{{NEXT_CTA}}<span class="g-btn-arrow" aria-hidden="true">&rarr;</span></a>
 <a class="g-btn g-btn--quiet" href="progress/">All {{STEPS_TOTAL}} steps</a>
@@ -77,7 +77,7 @@ hide:
 <dl class="g-vlan-facts">
 <div class="g-vlan-fact"><dt><span class="g-fact-tag">Ports</span></dt><dd data-v-ports>Eth1/1, 1/4, 1/7, 1/10, 1/13, 1/16, 1/47</dd></div>
 <div class="g-vlan-fact"><dt><span class="g-fact-tag is-allow">Allow</span></dt><dd data-v-allow>sre-laptop &amp; MAAS controller -> TCP 443</dd></div>
-<div class="g-vlan-fact"><dt><span class="g-fact-tag is-deny">Deny</span></dt><dd data-v-deny>VLAN 30 researchers -> Any (ACL enforced in Step 1.10)</dd></div>
+<div class="g-vlan-fact"><dt><span class="g-fact-tag is-deny">Deny</span></dt><dd data-v-deny>VLAN 30 researchers -> Any (blocked by RESEARCH_IN ACL)</dd></div>
 </dl>
 </div>
 <div class="g-rack-map">
@@ -116,7 +116,7 @@ hide:
 <a class="g-area" href="phases/phase-01-network-bmc/">
 <div class="g-area-top">
 <span class="g-area-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="6" rx="1.5"/><rect x="2" y="14" width="20" height="6" rx="1.5"/><path d="M6 7h.01M10 7h.01M6 17h.01M10 17h.01"/></svg></span>
-<span class="g-area-tag">Phase 1</span>
+<span class="g-area-tag">{{AREA_PHASE_1}}</span>
 </div>
 <h3 class="g-area-title">Network &amp; BMC</h3>
 <p class="g-area-desc">Switch VLANs, LLDP cable checks, static BMC IPs, vault credentials, and Redfish over HTTPS.</p>
@@ -125,10 +125,10 @@ hide:
 <span class="g-area-go" aria-hidden="true">&rarr;</span>
 </div>
 </a>
-<a class="g-area" href="phases/phase-00-foundations/">
+<a class="g-area" href="{{AREA_PXE_LINK}}">
 <div class="g-area-top">
 <span class="g-area-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><rect x="3" y="17" width="18" height="4" rx="1.5"/></svg></span>
-<span class="g-area-tag">Phase 0 &middot; 2</span>
+<span class="g-area-tag">{{AREA_PXE_TAG}}</span>
 </div>
 <h3 class="g-area-title">PXE &amp; Provisioning</h3>
 <p class="g-area-desc">PXE bench with dnsmasq, TFTP, GRUB, and autoinstall, scaling up to MAAS bare-metal deployment.</p>
@@ -140,7 +140,7 @@ hide:
 <a class="g-area" href="phases/phase-03-ansible-baseline/">
 <div class="g-area-top">
 <span class="g-area-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M6 8.5v7M18 8.5c0 4-3 5.5-12 5.5"/></svg></span>
-<span class="g-area-tag">Phase 3</span>
+<span class="g-area-tag">{{AREA_PHASE_3}}</span>
 </div>
 <h3 class="g-area-title">Automation &amp; Identity</h3>
 <p class="g-area-desc">Git-driven Ansible canary and rolling baselines, FreeIPA HBAC and sudo, Prometheus, and Grafana.</p>
@@ -152,7 +152,7 @@ hide:
 <a class="g-area" href="phases/phase-04-gpu-slurm-storage/">
 <div class="g-area-top">
 <span class="g-area-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="10" y="10" width="4" height="4" rx="0.5"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></span>
-<span class="g-area-tag">Phase 4</span>
+<span class="g-area-tag">{{AREA_PHASE_4}}</span>
 </div>
 <h3 class="g-area-title">Compute &amp; Storage</h3>
 <p class="g-area-desc">Signed GPU drivers, containers, Slurm with MUNGE, ZFS datasets and snapshots, and RAID0 scratch.</p>
@@ -164,7 +164,7 @@ hide:
 <a class="g-area" href="tracks/track-f-gpu-fabric/">
 <div class="g-area-top">
 <span class="g-area-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-2a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2"/></svg></span>
-<span class="g-area-tag">Track F</span>
+<span class="g-area-tag">{{AREA_TRACK_F}}</span>
 </div>
 <h3 class="g-area-title">Multi-Node Training</h3>
 <p class="g-area-desc">Lossless RoCE fabric with MTU 9000 and PFC/ECN, 16-GPU Slurm jobs, and checkpoint preemption.</p>
@@ -176,7 +176,7 @@ hide:
 <a class="g-area" href="tracks/track-d-incidents/">
 <div class="g-area-top">
 <span class="g-area-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-7 5 14 2.5-7H21"/></svg></span>
-<span class="g-area-tag">Track D</span>
+<span class="g-area-tag">{{AREA_TRACK_D}}</span>
 </div>
 <h3 class="g-area-title">Day-Two Incidents</h3>
 <p class="g-area-desc">GPU off bus, ECC memory faults, worn NVMe, MUNGE mismatch, Secure Boot drivers, and BMC SAN certs.</p>

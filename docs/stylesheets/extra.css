@@ -1408,7 +1408,20 @@ html {
 }
 
 .g-page-progress {
-  margin-block: 0.4rem 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0.8rem;
+  margin-block: 0.25rem 1.25rem;
+  border: 1px solid var(--g-line);
+  border-radius: 0.55rem;
+  background: var(--g-card);
+  box-shadow: var(--g-shadow-sm);
+}
+
+.g-page-progress .g-bar {
+  flex: 1 1 8rem;
 }
 
 /* ---------- Container Queries (Component-Driven Responsiveness) ---------- */
