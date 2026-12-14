@@ -151,6 +151,56 @@ html {
   font-size: 0.71rem;
 }
 
+/* Top Navbar Sponsor Pill */
+.g-nav-sponsor {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: none;
+  block-size: 1.7rem;
+  margin-inline: 0.5rem 0.25rem;
+  padding-inline: 0.72rem;
+  border-radius: 999px;
+  border: 1px solid var(--g-line);
+  background: var(--g-card);
+  color: var(--g-text-2);
+  font-size: 0.67rem;
+  font-weight: 500;
+  text-decoration: none;
+  box-shadow: var(--g-shadow-sm);
+  transition: border-color 150ms var(--g-ease), background-color 150ms var(--g-ease), color 150ms var(--g-ease), transform 140ms var(--g-ease);
+}
+
+.g-nav-sponsor svg {
+  inline-size: 0.8rem;
+  block-size: 0.8rem;
+  color: var(--md-accent-fg-color);
+  flex: none;
+}
+
+.g-nav-sponsor:hover {
+  border-color: rgba(3, 105, 161, 0.35);
+  background: #e0f2fe;
+  color: var(--md-accent-fg-color);
+  transform: translateY(-1px);
+}
+
+.g-nav-sponsor:focus-visible {
+  outline: 2px solid var(--md-accent-fg-color);
+  outline-offset: 2px;
+}
+
+@media screen and (max-width: 48em) {
+  .g-nav-sponsor {
+    padding-inline: 0.45rem;
+    margin-inline: 0.25rem;
+  }
+
+  .g-nav-sponsor span {
+    display: none;
+  }
+}
+
 /* ---------- Landing Width & Container Contexts ---------- */
 .g-hero-wrap,
 [data-roadmap-root],

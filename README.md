@@ -5,6 +5,7 @@
 ![Progress](https://img.shields.io/badge/progress-15%2F150%20steps-0969da)
 ![Ubuntu](https://img.shields.io/badge/OS-Ubuntu%2024.04-E95420)
 ![Focus](https://img.shields.io/badge/focus-Slurm%20%7C%20Ansible%20%7C%20ZFS%20%7C%20GPU-2da44e)
+[![Sponsor](https://img.shields.io/badge/Sponsor-Buy%20Me%20a%20Coffee-FFDD00?logo=buymeacoffee&logoColor=000000)](https://buymeacoffee.com/ahmed.ezzouine)
 
 My personal notes, configs, and command logs from working through a 150-step bare-metal GPU cluster lab. It covers the full build from first cable and PXE boot up to Slurm, ZFS storage, monitoring, multi-node training, and day-two fault recovery.
 

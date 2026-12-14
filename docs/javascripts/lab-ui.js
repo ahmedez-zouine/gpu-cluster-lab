@@ -322,8 +322,35 @@
     });
   }
 
+  function initHeaderSponsor() {
+    if (document.getElementById("gcl-nav-sponsor")) return;
+    const header = document.querySelector(".md-header__inner");
+    if (!header) return;
+    const link = document.createElement("a");
+    link.id = "gcl-nav-sponsor";
+    link.className = "g-nav-sponsor";
+    link.href = "https://buymeacoffee.com/ahmed.ezzouine";
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.setAttribute("aria-label", "Sponsor on Buy Me a Coffee");
+    link.title = "Sponsor on Buy Me a Coffee";
+    link.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M17 8h1a4 4 0 0 1 0 8h-1"/>' +
+      '<path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/>' +
+      '<path d="M6 2v2M10 2v2M14 2v2"/>' +
+      "</svg><span>Sponsor</span>";
+    const source = header.querySelector(".md-header__source");
+    if (source) {
+      header.insertBefore(link, source);
+    } else {
+      header.appendChild(link);
+    }
+  }
+
   function boot() {
     enforceLightPalette();
+    initHeaderSponsor();
     initRoadmap();
     initVlanInspector();
     initProgressFilter();
