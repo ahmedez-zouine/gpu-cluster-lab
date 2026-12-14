@@ -1,0 +1,30 @@
+# BMC TLS certificate and Redfish verification baseline for gpu01 (Step 1.8)
+host: gpu01
+bmc_ip: 10.10.0.11
+service_tag: J7K2QX3
+bmc_mac: "d0:94:66:a1:10:01"
+
+tls:
+  subject_cn: gpu01-bmc.oob.lab.internal
+  issuer_cn: lab-internal-ca
+  subject_alt_names:
+    - DNS:gpu01-bmc.oob.lab.internal
+    - IP:10.10.0.11
+  csr_path_laptop: ~/pki/gpu01-bmc.csr
+  private_key_leaves_bmc: false
+  ca_bundle_laptop: /etc/pki/bmc-ca.pem
+  status: trusted
+
+redfish:
+  version: "1.20.1"
+  vendor: Reference Systems
+  product: Baseboard Management Controller
+  endpoints_checked:
+    - path: /redfish/v1/
+      auth_required: false
+      expected_http: 200
+      verified: true
+    - path: /redfish/v1/Systems
+      auth_required: true
+      expected_http_unauthenticated: 401
+      verified: true

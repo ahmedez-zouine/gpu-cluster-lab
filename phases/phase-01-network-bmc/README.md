@@ -358,3 +358,74 @@ Every unnecessary protocol left open on a BMC expands the attack surface on `VLA
 - **Disable IPMI over LAN & SNMP v1/v2c on every server:** use Redfish (`HTTPS 443`) for automation and telemetry.
 - **Standardize firmware across the fleet:** running the same tested BMC firmware (`7.10.50.00`) prevents subtle Redfish/driver bugs across nodes.
 - **Test Virtual Console before leaving the datacenter:** if an OS kernel panics or SSH breaks later, Virtual Console over `VLAN 10` is your lifeline.
+
+---
+
+## Step 1.8: HTTPS certificate and Redfish check
+
+### What this step is about (and why it helps)
+Every script, MAAS controller, and human admin talks to the BMC over HTTPS (`TCP 443`). A self-signed or mismatched certificate forces people to pass `curl -k` (skip TLS verification), which silently opens the door to man-in-the-middle attacks on the management plane.
+
+In this step we replace `gpu01`'s BMC certificate with a properly issued certificate signed by our internal CA (`lab-internal-ca`) whose **SAN (Subject Alternative Name)** includes both the DNS name and the BMC IP address, then verify the **Redfish API** cleanly using `--cacert` without `-k`.
+
+### Config saved in this step
+- [`configs/bmc-tls.yaml`](configs/bmc-tls.yaml) (sanitized certificate subject/SAN metadata, CA bundle path, and Redfish endpoint checks; private keys never leave the BMC and are never committed to Git)
+
+### Practice Fault Diagnosed and Fixed (`Certificate has no SAN for the IP`)
+
+Before replacing the certificate, testing Redfish against `10.10.0.11` failed with two clear errors:
+
+| Command | Error Observed | Root Cause |
+| --- | --- | --- |
+| `curl --fail --show-error --cacert /etc/pki/bmc-ca.pem https://10.10.0.11/redfish/v1/` | `curl: (60) SSL: no alternative certificate subject name matches target host name '10.10.0.11'` | The CA (`lab-internal-ca`) is trusted, but the cert SAN only lists `DNS:gpu01-bmc.oob.lab.internal`, not `IP:10.10.0.11` |
+| `curl --fail --show-error --cacert /etc/pki/bmc-ca.pem https://gpu01-bmc.oob.lab.internal/redfish/v1/` | `curl: (6) Could not resolve host: gpu01-bmc.oob.lab.internal` | Internal DNS (`10.20.0.53`) is not built yet until Phase 2, so the laptop cannot resolve the DNS name either |
+
+**Fix applied on `https://10.10.0.11/` (`BMC Settings -> SSL/TLS Certificate`):**
+1. Generated a new **CSR (Certificate Signing Request)** directly on the BMC with:
+   - **Common Name (`CN`):** `gpu01-bmc.oob.lab.internal`
+   - **Subject Alt Names (`SAN`):** `DNS:gpu01-bmc.oob.lab.internal, IP:10.10.0.11`
+   - CSR exported to `~/pki/gpu01-bmc.csr` on `sre-laptop` (the private key stays inside the BMC hardware and never touches the laptop).
+2. Sent the CSR to the internal PKI (`CN=lab-internal-ca`) to be signed, then uploaded the signed certificate back to the BMC.
+3. Confirmed the browser bar changed from `Not secure` to **`Secure`** (`Status: Trusted through the internal CA`).
+
+### Redfish Verification Commands Explained (`sre-laptop`)
+
+| Command | What It Does | Why We Run It |
+| --- | --- | --- |
+| `curl --fail --show-error --cacert /etc/pki/bmc-ca.pem https://10.10.0.11/redfish/v1/` | Queries the Redfish service root over HTTPS, verifying the BMC certificate against the internal lab CA (`--fail` exits non-zero on HTTP errors; `--show-error` prints exact TLS/HTTP errors). | Proves full TLS trust (CA chain + `IP:10.10.0.11` SAN match) works cleanly with zero `-k` bypass. |
+| `curl -s --cacert /etc/pki/bmc-ca.pem https://10.10.0.11/redfish/v1/ \| jq .` | Silently fetches the Redfish root (`-s`) and formats the JSON payload through `jq .`. | Confirms the BMC exposes valid Redfish JSON (`RedfishVersion`, `ServiceTag`, `ManagerMACAddress`, and sub-service links). |
+| `curl --fail --show-error --cacert /etc/pki/bmc-ca.pem https://10.10.0.11/redfish/v1/Systems` | Requests the protected `/Systems` hardware endpoint without sending credentials. | Negative security test: confirms TLS succeeds, while the BMC rejects unauthenticated access with HTTP `401 Unauthorized`. |
+
+### Observed Verification Output (`sre-laptop`)
+
+```text
+$ curl -s --cacert /etc/pki/bmc-ca.pem https://10.10.0.11/redfish/v1/ | jq .
+{
+  "@odata.id": "/redfish/v1",
+  "Id": "RootService",
+  "Name": "Root Service",
+  "Product": "Baseboard Management Controller",
+  "RedfishVersion": "1.20.1",
+  "Vendor": "Reference Systems",
+  "Oem": {
+    "RefSys": {
+      "ManagerMACAddress": "d0:94:66:a1:10:01",
+      "ServiceTag": "J7K2QX3"
+    }
+  },
+  "AccountService": { "@odata.id": "/redfish/v1/AccountService" },
+  "Chassis": { "@odata.id": "/redfish/v1/Chassis" },
+  "Managers": { "@odata.id": "/redfish/v1/Managers" },
+  "SessionService": { "@odata.id": "/redfish/v1/SessionService" },
+  "Systems": { "@odata.id": "/redfish/v1/Systems" },
+  "UpdateService": { "@odata.id": "/redfish/v1/UpdateService" }
+}
+
+$ curl --fail --show-error --cacert /etc/pki/bmc-ca.pem https://10.10.0.11/redfish/v1/Systems
+curl: (22) The requested URL returned error: 401
+```
+
+### Quick Takeaways
+- **Always include both DNS and IP in BMC SANs:** during bare-metal bring-up (or DNS outages), SREs and provisioning tools often connect to BMCs by IP address (`10.10.0.11`), so `IP:<bmc_ip>` in the SAN prevents TLS breakage.
+- **Generate the CSR on the BMC:** exporting only the CSR guarantees the private key never leaves the BMC.
+- **`curl (22) ... 401` on `/redfish/v1/Systems` is a pass:** getting an HTTP `401` proves TLS verification passed first (no `curl (60)`) and Redfish properly enforces authentication before exposing hardware or power controls.
