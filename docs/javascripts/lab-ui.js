@@ -342,9 +342,57 @@
     header.appendChild(link);
   }
 
+  function refineBmcIcon() {
+    const img = document.querySelector("#bmc-wbtn img");
+    if (!img || img.dataset.customIcon === "1") return Boolean(img);
+    img.dataset.customIcon = "1";
+    img.src =
+      "data:image/svg+xml;utf8," +
+      encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#ffffff">' +
+          '<path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>' +
+          "</svg>"
+      );
+    img.alt = "Sponsor";
+    return true;
+  }
+
+  function initBmcWidget() {
+    if (window.__gclBmcLoaded || document.getElementById("bmc-wbtn")) {
+      refineBmcIcon();
+      return;
+    }
+    window.__gclBmcLoaded = true;
+    const obs = new MutationObserver(() => {
+      if (refineBmcIcon()) obs.disconnect();
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+    setTimeout(() => obs.disconnect(), 10000);
+    const s = document.createElement("script");
+    s.dataset.name = "BMC-Widget";
+    s.dataset.cfasync = "false";
+    s.src = "https://cdnjs.buymeacoffee.com/1.0.0/widget.prod.min.js";
+    s.dataset.id = "ahmed.ezzouine";
+    s.dataset.description = "Support me on Buy me a coffee!";
+    s.dataset.message = "";
+    s.dataset.color = "#5F7FFF";
+    s.dataset.position = "Right";
+    s.dataset.x_margin = "18";
+    s.dataset.y_margin = "18";
+    s.async = true;
+    s.onload = () => {
+      if (!document.getElementById("bmc-wbtn")) {
+        window.dispatchEvent(new Event("DOMContentLoaded"));
+      }
+      refineBmcIcon();
+    };
+    document.body.appendChild(s);
+  }
+
   function boot() {
     enforceLightPalette();
     initHeaderSponsor();
+    initBmcWidget();
     initRoadmap();
     initVlanInspector();
     initProgressFilter();
