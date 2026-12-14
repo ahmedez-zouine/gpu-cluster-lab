@@ -1,0 +1,23 @@
+# What may cross the boundary. Reviewed and merged like code.
+delivery: 2026-11-10
+requested_by: ops
+approved_by: [lena, kofi]
+
+apt:
+  release: noble # Ubuntu 24.04 LTS, amd64
+  packages: # dependencies are resolved on download01
+    - munge
+    - slurmd
+    - slurmctld
+    - slurm-client
+    - chrony
+
+pip:
+  python: "3.12" # the interpreter of Ubuntu 24.04 on the cluster
+  platform: manylinux_2_28_x86_64
+  lock: pip/requirements.lock
+
+files:
+  - name: ubuntu-24.04.3-live-server-amd64.iso
+    source: https://releases.ubuntu.com/24.04/
+    verify: gpg signature on SHA256SUMS, then sha256

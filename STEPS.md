@@ -25,8 +25,8 @@ Full roadmap of all 10 phases and 4 tracks for tracking progress across the GPU 
 - [x] **1.10** ACLs between VLANs and a negative test
 - [x] **Gate 1** Network / BMC acceptance
 
-## Track M · Software without Internet (0 / 8)
-- [ ] **M.1** One path in: the rule and the list
+## Track M · Software without Internet (1 / 8)
+- [x] **M.1** One path in: the rule and the list
 - [ ] **M.2** Ubuntu packages: download the whole dependency closure
 - [ ] **M.3** Turn the files into a repository apt will trust
 - [ ] **M.4** Python packages: a wheelhouse with pinned hashes
