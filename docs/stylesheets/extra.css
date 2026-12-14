@@ -158,7 +158,7 @@ html {
   gap: 0.35rem;
   flex: none;
   block-size: 1.7rem;
-  margin-inline: 0.5rem 0.25rem;
+  margin-inline: 0.45rem 0;
   padding-inline: 0.72rem;
   border-radius: 999px;
   border: 1px solid var(--g-line);
