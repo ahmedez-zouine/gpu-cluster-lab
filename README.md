@@ -60,26 +60,26 @@ Folders are added as I complete each phase:
 
 ```text
 gpu-cluster-lab/
-├── .github/workflows/ci.yml   # Repo hygiene, YAML/shell validation, and progress summary
+├── .github/workflows/ci.yml   # Repo hygiene, YAML/shell validation, and progress sync
+├── .github/workflows/docs.yml # Auto-builds and deploys GitHub Pages on push to main
 ├── .gitignore                 # Keeps local simulator files, PDFs, and keys out of git
 ├── assets/                    # Lab diagrams and screenshots
 ├── README.md                  # Overview and phase progress
-├── STEPS.md                   # Full 150-step checklist
+├── STEPS.md                   # Single source of truth for all 150 steps
 ├── phases/
 │   ├── phase-00-foundations/  # Bench PXE boot, packet trace, IPAM & asset inventory
-│   └── phase-01-network-bmc/  # Switch VLANs, BMC/Redfish, certs, and ACLs
+│   └── phase-01-network-bmc/  # Switch VLANs, BMC/Redfish, certs, ACLs, Gate 1
 ├── scripts/
 │   └── update_progress.py     # Syncs badge, section counts, and status tables from STEPS.md
-├── tools/docs/                # Builds the docs site (docs/) from the notes above
+├── tools/docs/                # Syncs notes into docs/, checks links, and serves locally
 ├── zensical.toml              # Docs site config (GitHub Pages)
 └── tracks/                    # Notes and incident runbooks per track
 ```
 
-On every push or pull request to `main`, [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs four checks:
-- Ensures local course materials (`cluster-lab/`, PDFs) and private keys are never committed
-- Validates all `.yml` / `.yaml` configuration files
-- Checks syntax of all `.sh` scripts with `bash -n`
-- Auto-updates the progress badge, section counts, and status tables in `README.md` and `STEPS.md` on push to `main` via [`scripts/update_progress.py`](scripts/update_progress.py)
+`STEPS.md` is the single source of truth for both this `README.md` and the live documentation site:
+- [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push and pull request to `main`: blocks course files (`cluster-lab/`, PDFs) and private keys, validates all `.yml`/`.yaml` configs, checks all `.sh` scripts with `bash -n`, and keeps `README.md` + `STEPS.md` progress counters synced via [`scripts/update_progress.py`](scripts/update_progress.py).
+- [`.github/workflows/docs.yml`](.github/workflows/docs.yml) automatically runs [`tools/docs/sync_content.py`](tools/docs/sync_content.py), builds the Zensical site, verifies all internal links and anchors with [`tools/docs/check_links.py`](tools/docs/check_links.py), and deploys to GitHub Pages whenever `STEPS.md`, `phases/**`, `tracks/**`, or site files update on `main`.
+- Locally, run `bash tools/docs/serve.sh check` to sync `README.md` + `docs/` and run the full test suite in one step, or `bash tools/docs/serve.sh` for a live local preview.
 
 ## Note on Course Files
 

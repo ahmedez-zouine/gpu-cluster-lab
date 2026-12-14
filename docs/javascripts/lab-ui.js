@@ -12,7 +12,7 @@
       role: "Out-of-band BMC web console and Redfish API (HTTPS 443). No DHCP.",
       ports: "Eth1/1, 1/4, 1/7, 1/10, 1/13, 1/16, 1/47",
       allow: "sre-laptop & MAAS controller -> TCP 443",
-      deny: "VLAN 30 researchers -> Any (ACL enforced in Step 1.10)",
+      deny: "VLAN 30 researchers -> Any (blocked by RESEARCH_IN ACL)",
       nodes: ["laptop", "mgmt01", "storage01", "gpu01", "gpu02", "gpu03", "gpu04"],
     },
     "20": {
@@ -44,7 +44,7 @@
       gateway: "10.40.0.1",
       role: "Bare-metal PXE boot, DHCP, TFTP and Ubuntu 24.04 deployment managed exclusively by MAAS.",
       ports: "Eth1/2, 1/5, 1/8, 1/11, 1/14, 1/17 (native VLAN on NIC1)",
-      allow: "PXE nodes -> mgmt01 MAAS (DHCP 67/68, TFTP 69, HTTP)",
+      allow: "PXE nodes -> mgmt01 MAAS (DHCP snooping trust on Eth1/17)",
       deny: "All other VLANs -> Any (default deny)",
       nodes: ["mgmt01", "storage01", "gpu01", "gpu02", "gpu03", "gpu04"],
     },

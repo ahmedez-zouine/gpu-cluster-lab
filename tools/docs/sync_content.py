@@ -50,7 +50,8 @@ ITEM_RE = re.compile(r"^- \[([ xX])\] \*\*(.+?)\*\* (.+)$")
 
 # Never publish these, even if they sit inside a phase folder.
 SKIP_NAMES = {".env", ".DS_Store"}
-SKIP_SUFFIXES = {".pem", ".key", ".p12", ".crt"}
+SKIP_PREFIXES = (".env.", "id_rsa", "id_ed25519")
+SKIP_SUFFIXES = {".pem", ".key", ".p12", ".crt", ".pdf"}
 
 
 def parse_steps() -> dict[str, dict]:
@@ -88,7 +89,10 @@ def pct(done: int, total: int) -> float:
 def copy_tree(src: pathlib.Path, dst: pathlib.Path) -> None:
     for path in src.rglob("*"):
         rel = path.relative_to(src)
-        if any(part in SKIP_NAMES or part.startswith(".") for part in rel.parts):
+        if any(
+            part in SKIP_NAMES or part.startswith(".") or part.startswith(SKIP_PREFIXES)
+            for part in rel.parts
+        ):
             continue
         if path.suffix.lower() in SKIP_SUFFIXES:
             continue
@@ -98,6 +102,39 @@ def copy_tree(src: pathlib.Path, dst: pathlib.Path) -> None:
         else:
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(path, target)
+
+
+def inject_page_progress(md_path: pathlib.Path, key: str, sec: dict) -> None:
+    """Insert a compact live progress bar under the H1 on synced phase/track pages."""
+    css, state_text = status(sec["done"], sec["total"])
+    sec_pct = pct(sec["done"], sec["total"])
+    strip = (
+        '\n<div class="g-page-progress">'
+        f'<small class="g-pill-state is-{css}">{state_text}</small>'
+        f'<div class="g-bar"><span style="width:{sec_pct:.1f}%"></span></div>'
+        f'<span class="g-sec-pct">{sec["done"]} / {sec["total"]} steps &middot; {sec_pct:.0f}%</span>'
+        '<a class="g-sec-link" href="../../progress/">Checklist &rarr;</a>'
+        "</div>\n"
+    )
+    text = md_path.read_text(encoding="utf-8")
+    lines = text.splitlines()
+    for idx, line in enumerate(lines):
+        if line.startswith("# "):
+            updated = "\n".join(lines[: idx + 1]) + "\n" + strip + "\n".join(lines[idx + 1 :])
+            if text.endswith("\n") and not updated.endswith("\n"):
+                updated += "\n"
+            md_path.write_text(updated, encoding="utf-8")
+            return
+
+
+def area_tag(sections: dict[str, dict], keys: list[str], label: str) -> str:
+    done = sum(sections.get(k, {}).get("done", 0) for k in keys)
+    total = sum(sections.get(k, {}).get("total", 0) for k in keys)
+    if total and done >= total:
+        return f"{label} &middot; Done"
+    if done > 0:
+        return f"{label} &middot; {done}/{total}"
+    return label
 
 
 def stub_page(key: str, sec: dict) -> str:
@@ -310,6 +347,7 @@ def main() -> None:
         dst.mkdir(parents=True, exist_ok=True)
         if (src / "README.md").exists():
             copy_tree(src, dst)
+            inject_page_progress(dst / "index.md", key, sec)
         else:
             (dst / "index.md").write_text(stub_page(key, sec), encoding="utf-8")
 
@@ -322,7 +360,19 @@ def main() -> None:
     (DOCS / "progress.md").write_text(progress_page(sections, done, total), encoding="utf-8")
 
     next_label, next_id, next_folder, next_key = next_step_info(sections)
-    next_cta = f"Start at {next_key}" if done == 0 else (f"Continue {next_key}" if next_id else "Browse notes")
+    next_sec_done = sections.get(next_key, {}).get("done", 0)
+    if not next_id:
+        next_cta = "Browse notes"
+    elif next_sec_done == 0:
+        next_cta = f"Start {next_key}"
+    else:
+        next_cta = f"Continue {next_key}"
+
+    pxe_link = (
+        "phases/phase-02-pxe-maas/"
+        if (ROOT / "phases/phase-02-pxe-maas/README.md").exists()
+        else "phases/phase-00-foundations/"
+    )
 
     page = TEMPLATE.read_text(encoding="utf-8")
     tokens = {
@@ -335,6 +385,13 @@ def main() -> None:
         "{{NEXT_FOLDER}}": next_folder,
         "{{NEXT_CTA}}": html.escape(next_cta),
         "{{ROADMAP}}": roadmap_html(sections, "", next_id=next_id),
+        "{{AREA_PHASE_1}}": area_tag(sections, ["Phase 1"], "Phase 1"),
+        "{{AREA_PXE_LINK}}": pxe_link,
+        "{{AREA_PXE_TAG}}": area_tag(sections, ["Phase 0", "Phase 2"], "Phase 0 &middot; 2"),
+        "{{AREA_PHASE_3}}": area_tag(sections, ["Phase 3"], "Phase 3"),
+        "{{AREA_PHASE_4}}": area_tag(sections, ["Phase 4"], "Phase 4"),
+        "{{AREA_TRACK_F}}": area_tag(sections, ["Track F"], "Track F"),
+        "{{AREA_TRACK_D}}": area_tag(sections, ["Track D"], "Track D"),
     }
     for token, value in tokens.items():
         page = page.replace(token, value)
