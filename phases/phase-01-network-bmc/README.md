@@ -429,3 +429,73 @@ curl: (22) The requested URL returned error: 401
 - **Always include both DNS and IP in BMC SANs:** during bare-metal bring-up (or DNS outages), SREs and provisioning tools often connect to BMCs by IP address (`10.10.0.11`), so `IP:<bmc_ip>` in the SAN prevents TLS breakage.
 - **Generate the CSR on the BMC:** exporting only the CSR guarantees the private key never leaves the BMC.
 - **`curl (22) ... 401` on `/redfish/v1/Systems` is a pass:** getting an HTTP `401` proves TLS verification passed first (no `curl (60)`) and Redfish properly enforces authentication before exposing hardware or power controls.
+
+---
+
+## Step 1.9: The other five servers, as a batch
+
+### What this step is about (and why it helps)
+In Steps `1.1` through `1.8`, we brought up `gpu01` by hand as a **canary** to prove every cable, switch port, BMC account, service setting, TLS certificate, and firmware version. Repeating those clicks manually across five more servers (or 500 in a real cluster) is slow and error-prone.
+
+In this step we scale out cleanly in one batch:
+1. **Rack & cable** the remaining five servers (`gpu02`, `gpu03`, `gpu04`, `storage01`, `mgmt01`) following `assets.csv`.
+2. **Batch-configure switch ports** on `sw-core01` using multi-interface selection (one command per VLAN group instead of repeating the same VLAN command 15 times) plus per-port descriptions.
+3. **Automate the full BMC baseline via Redfish** (`scripts/bmc-baseline.sh`), reading IPs and service tags from `assets.csv` and pulling all credentials and PKI signatures from Vault.
+
+### Configs and script saved in this step
+- [`configs/sw-core01-batch-ports.cfg`](configs/sw-core01-batch-ports.cfg) (multi-interface VLAN assignments and port descriptions for `Eth1/4` through `Eth1/18`)
+- [`scripts/bmc-baseline.sh`](scripts/bmc-baseline.sh) (canary-gated Redfish baseline automation script, validated with `bash -n`)
+
+### Switch Batch Configuration Explained (`sw-core01`)
+
+| Command Group | Ports Configured | VLAN / Purpose | Why We Group Them |
+| --- | --- | --- | --- |
+| `interface ethernet 1/4, ethernet 1/7, ethernet 1/10, ethernet 1/13, ethernet 1/16` | All 5 remaining BMC ports | `VLAN 10` (`BMC_OOB`), access mode | Puts every BMC into the isolated management VLAN in one step |
+| `interface ethernet 1/5, ethernet 1/8, ethernet 1/11, ethernet 1/14, ethernet 1/17` | All 5 remaining PXE ports | `VLAN 40` (`PROVISIONING`), access mode | Readies NIC1 on every server for Phase 2 MAAS PXE boot |
+| `interface ethernet 1/6, ethernet 1/9, ethernet 1/12, ethernet 1/15, ethernet 1/18` | All 5 remaining data ports | `VLAN 30` (`DATA_NETWORK`), access mode | Assigns NIC2 ports to the data/application network |
+| `interface Ethernet1/4` .. `Ethernet1/18` -> `description <host>-<role>` | All 15 server ports | Self-documenting port labels (`gpu02-bmc` .. `mgmt01-data`) | Makes `show interface status` and troubleshooting instant later |
+| `show mac address-table` | Switch forwarding table | Verifies all 6 BMC MAC addresses learned on `VLAN 10` | Confirms Layer 2 reachability for every newly racked server |
+
+### How `bmc-baseline.sh` Works Safely (Command & Design Breakdown)
+
+| Step in `bmc-baseline.sh` | What It Does | Why It Is Designed This Way |
+| --- | --- | --- |
+| Canary guard (`passed gpu01`) | Refuses to run unless `gpu01` already passes every baseline check (and refuses if `gpu01` is passed in `--nodes`). | Never roll a script out to the fleet before the canary proves the exact target state. |
+| Reachability check (`nc -z -w 5 "$ip" 443`) | Checks TCP `443` with a 5-second timeout before making Redfish calls. | Fails fast and records the node cleanly instead of hanging the whole batch. |
+| Bootstrap pinning (`--insecure --pinnedpubkey "sha256//..."`) | Uses the factory cert's SHA-256 public key pin from `vault:bmc/<node>/label` during first contact. | Skips only CA verification on the self-signed factory cert while still rejecting any unknown/rogue key. |
+| Accounts & hardening (`PATCH`/`POST` Redfish) | Rotates `root` password to `vault:bmc/<node>/root`, creates `svc-maas` (`Operator`), turns off IPMI-over-LAN & SNMP `public`, and sets NTP/DNS/syslog (`10.20.0.123`, `10.20.0.53`, `10.20.0.60`). | Applies the exact Step 1.6 and Step 1.7 security baseline consistently with zero passwords in code or argv. |
+| On-BMC CSR + Vault PKI signing | Generates a fresh key pair and CSR on the BMC with `AlternativeNames: [<cn>, <ip>]`, signs it with `lab-internal-ca`, and installs it via `ReplaceCertificate`. | Private keys never leave each BMC, and every cert carries `SAN IP:<bmc_ip>` so `--cacert` works cleanly. |
+| Verified firmware update & post-check | Drops `--insecure`, calls `UpdateService.SimpleUpdate` with `--cacert /etc/pki/bmc-ca.pem` (`7.00.00.172 -> 7.10.50.00`), waits for BMC reboot (`~3m48s`), then re-runs `passed "$node"`. | Proves every node came back healthy on approved firmware and trusted HTTPS before counting `ok`. |
+
+### Completed Fleet Baseline (All 6 Servers)
+
+| Server | Rack Slot | Service Tag | BMC IP (`VLAN 10`) | Switch Ports (`BMC / PXE / Data`) | Firmware | TLS SAN | Result |
+| --- | --- | --- | --- | --- | --- | --- | :---: |
+| `gpu01` (canary) | `R01-U10` | `J7K2QX3` | `10.10.0.11` | `Eth1/1 / Eth1/2 / Eth1/3` | `7.10.50.00` | `DNS + IP:10.10.0.11` | OK |
+| `gpu02` | `R01-U12` | `J7K2QX4` | `10.10.0.12` | `Eth1/4 / Eth1/5 / Eth1/6` | `7.10.50.00` | `DNS + IP:10.10.0.12` | OK |
+| `gpu03` | `R01-U14` | `J7K3RB1` | `10.10.0.13` | `Eth1/7 / Eth1/8 / Eth1/9` | `7.10.50.00` | `DNS + IP:10.10.0.13` | OK |
+| `gpu04` | `R01-U16` | `J7K3RB2` | `10.10.0.14` | `Eth1/10 / Eth1/11 / Eth1/12` | `7.10.50.00` | `DNS + IP:10.10.0.14` | OK |
+| `storage01` | `R02-U04` | `F4M9TZ2` | `10.10.0.31` | `Eth1/13 / Eth1/14 / Eth1/15` | `7.10.50.00` | `DNS + IP:10.10.0.31` | OK |
+| `mgmt01` | `R02-U06` | `F4M9TZ7` | `10.10.0.41` | `Eth1/16 / Eth1/17 / Eth1/18` | `7.10.50.00` | `DNS + IP:10.10.0.41` | OK |
+
+### Observed Batch Run Output (`sre-laptop`)
+
+```text
+$ cd ~/cluster-design && ./bin/bmc-baseline.sh --nodes gpu02,gpu03,gpu04,storage01,mgmt01
+[gpu02] 10.10.0.12  redfish reachable, bootstrap fingerprint matches label sheet (J7K2QX4)
+[gpu02] root password rotated -> vault:bmc/gpu02/root
+[gpu02] account svc-maas (Operator) created
+[gpu02] IPMI-over-LAN disabled, SNMP community 'public' removed
+[gpu02] NTP 10.20.0.123  DNS 10.20.0.53  syslog 10.20.0.60
+[gpu02] CSR signed by lab-internal-ca, certificate installed (SAN IP:10.10.0.12)
+[gpu02] firmware 7.00.00.172 -> 7.10.50.00 staged, BMC rebooting ... back after 3m48s
+[gpu02] OK
+... (same clean progression for gpu03, gpu04, storage01, mgmt01) ...
+
+summary: 5 ok, 0 failed
+```
+
+### Quick Takeaways
+- **Canary first, automate second:** proving every setting by hand on `gpu01` catches subtle issues (like missing IP SANs) once instead of failing across the entire rack.
+- **Pin factory keys instead of blind `-k`:** `--insecure --pinnedpubkey` keeps bootstrap connections cryptographically verified until the internal CA cert is installed.
+- **Keep secrets out of scripts and Git:** `bmc-baseline.sh` pulls tokens, public key pins, passwords, and CA signatures straight from Vault and reads hardware mapping from `assets.csv`.
